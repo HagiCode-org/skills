@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vite-plus'
 
 // Production e2e suite: packs the CLI, installs the tarball into an isolated prefix,
 // and drives it against live sources (GitHub, skills.sh, vercel.com, npm).
@@ -15,4 +15,4 @@ export default defineConfig({
     // Bound parallel clones so anonymous runs stay under GitHub rate limits.
     maxWorkers: 4,
   },
-});
+})

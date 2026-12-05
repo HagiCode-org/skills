@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 
-import { homedir } from 'os';
-import { agents } from '../src/agents/definitions.ts';
+import { homedir } from 'os'
+import { agents } from '../src/agents/definitions.ts'
 
-let hasErrors = false;
+let hasErrors = false
 
 function error(message: string) {
-  console.error(message);
-  hasErrors = true;
+  console.error(message)
+  hasErrors = true
 }
 
 /**
@@ -21,19 +21,19 @@ function error(message: string) {
  */
 
 function checkDuplicateDisplayNames() {
-  const displayNames = new Map<string, string[]>();
+  const displayNames = new Map<string, string[]>()
 
   for (const [key, config] of Object.entries(agents)) {
-    const name = config.displayName.toLowerCase();
+    const name = config.displayName.toLowerCase()
     if (!displayNames.has(name)) {
-      displayNames.set(name, []);
+      displayNames.set(name, [])
     }
-    displayNames.get(name)!.push(key);
+    displayNames.get(name)!.push(key)
   }
 
   for (const [name, keys] of displayNames) {
     if (keys.length > 1) {
-      error(`Duplicate displayName "${name}" found in agents: ${keys.join(', ')}`);
+      error(`Duplicate displayName "${name}" found in agents: ${keys.join(', ')}`)
     }
   }
 }
@@ -53,46 +53,46 @@ function checkDuplicateDisplayNames() {
  */
 
 function checkDuplicateSkillsDirs() {
-  const skillsDirs = new Map<string, string[]>();
-  const globalSkillsDirs = new Map<string, string[]>();
+  const skillsDirs = new Map<string, string[]>()
+  const globalSkillsDirs = new Map<string, string[]>()
 
   for (const [key, config] of Object.entries(agents)) {
     if (!skillsDirs.has(config.skillsDir)) {
-      skillsDirs.set(config.skillsDir, []);
+      skillsDirs.set(config.skillsDir, [])
     }
-    skillsDirs.get(config.skillsDir)!.push(key);
+    skillsDirs.get(config.skillsDir)!.push(key)
 
-    const globalPath = config.globalSkillsDir?.replace(homedir(), '~');
+    const globalPath = config.globalSkillsDir?.replace(homedir(), '~')
     if (globalPath) {
       if (!globalSkillsDirs.has(globalPath)) {
-        globalSkillsDirs.set(globalPath, []);
+        globalSkillsDirs.set(globalPath, [])
       }
-      globalSkillsDirs.get(globalPath)!.push(key);
+      globalSkillsDirs.get(globalPath)!.push(key)
     }
   }
 
   for (const [dir, keys] of skillsDirs) {
     if (keys.length > 1) {
-      error(`Duplicate skillsDir "${dir}" found in agents: ${keys.join(', ')}`);
+      error(`Duplicate skillsDir "${dir}" found in agents: ${keys.join(', ')}`)
     }
   }
 
   for (const [dir, keys] of globalSkillsDirs) {
     if (keys.length > 1) {
-      error(`Duplicate globalSkillsDir "${dir}" found in agents: ${keys.join(', ')}`);
+      error(`Duplicate globalSkillsDir "${dir}" found in agents: ${keys.join(', ')}`)
     }
   }
 }
 
-console.log('Validating agents...\n');
+console.log('Validating agents...\n')
 
-checkDuplicateDisplayNames();
+checkDuplicateDisplayNames()
 // It's fine to have duplicate skills dirs
 // checkDuplicateSkillsDirs();
 
 if (hasErrors) {
-  console.log('\nValidation failed.');
-  process.exit(1);
+  console.log('\nValidation failed.')
+  process.exit(1)
 } else {
-  console.log('All agents valid.');
+  console.log('All agents valid.')
 }

@@ -1,13 +1,13 @@
-import { execFile, spawnSync } from 'child_process';
-import { mkdtempSync, rmSync } from 'fs';
-import { tmpdir } from 'os';
-import { join } from 'path';
-import { promisify } from 'util';
-import { stripTerminalEscapes } from '../skills/sanitize.ts';
+import { execFile, spawnSync } from 'child_process'
+import { mkdtempSync, rmSync } from 'fs'
+import { tmpdir } from 'os'
+import { join } from 'path'
+import { promisify } from 'util'
+import { stripTerminalEscapes } from '../skills/sanitize.ts'
 
 // const PROJECT_ROOT = join(import.meta.dirname, '..');
-const CLI_PATH = join(import.meta.dirname, '..', 'cli.ts');
-const execFileAsync = promisify(execFile);
+const CLI_PATH = join(import.meta.dirname, '..', 'cli.ts')
+const execFileAsync = promisify(execFile)
 
 // CLI subprocesses only inherit OS/runtime essentials. Everything else (agent markers, CI flags,
 // proxies, tokens, XDG and agent home overrides) is dropped so tests behave the same in any
@@ -38,7 +38,7 @@ const CLI_TEST_ENV_PASSTHROUGH = new Set(
     'USER',
     'USERNAME',
   ].map((name) => name.toUpperCase())
-);
+)
 
 // Variables that make in-process code detect an agent session or a CI run. For tests that do not
 // spawn the CLI and therefore cannot rely on the allowlist above.
@@ -68,26 +68,22 @@ const AMBIENT_AGENT_ENV_VARS = new Set([
   'BUILDKITE',
   'JENKINS_URL',
   'TEAMCITY_VERSION',
-]);
-const AMBIENT_AGENT_ENV_PREFIX = /^(OPENCODE|CLAUDE|CODEX|CURSOR|COPILOT)/i;
+])
+const AMBIENT_AGENT_ENV_PREFIX = /^(OPENCODE|CLAUDE|CODEX|CURSOR|COPILOT)/i
 
 /** Names in `env` that mark the surrounding agent session or CI run. */
 export function ambientAgentEnvKeys(env: NodeJS.ProcessEnv = process.env): string[] {
-  return Object.keys(env).filter(
-    (name) => AMBIENT_AGENT_ENV_VARS.has(name.toUpperCase()) || AMBIENT_AGENT_ENV_PREFIX.test(name)
-  );
+  return Object.keys(env).filter((name) => AMBIENT_AGENT_ENV_VARS.has(name.toUpperCase()) || AMBIENT_AGENT_ENV_PREFIX.test(name))
 }
 
 export function createCliTestEnvironment(overrides?: Record<string, string>): NodeJS.ProcessEnv {
-  const env = Object.fromEntries(
-    Object.entries(process.env).filter(([name]) => CLI_TEST_ENV_PASSTHROUGH.has(name.toUpperCase()))
-  );
+  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => CLI_TEST_ENV_PASSTHROUGH.has(name.toUpperCase())))
 
-  return { ...env, ...overrides };
+  return { ...env, ...overrides }
 }
 
 export function stripAnsi(str: string): string {
-  return stripTerminalEscapes(str);
+  return stripTerminalEscapes(str)
 }
 
 export function stripLogo(str: string): string {
@@ -95,11 +91,11 @@ export function stripLogo(str: string): string {
     .split('\n')
     .filter((line) => !line.includes('███') && !line.includes('╔') && !line.includes('╚'))
     .join('\n')
-    .replace(/^\n+/, '');
+    .replace(/^\n+/, '')
 }
 
 export function hasLogo(str: string): boolean {
-  return str.includes('███') || str.includes('╔') || str.includes('╚');
+  return str.includes('███') || str.includes('╔') || str.includes('╚')
 }
 
 export function createTestHomeEnvironment(home: string): Record<string, string> {
@@ -121,15 +117,15 @@ export function createTestHomeEnvironment(home: string): Record<string, string> 
     SARVAM_HOME: join(home, '.sarvam'),
     FLATPAK_XDG_CONFIG_HOME: join(home, '.var', 'app'),
     DISABLE_TELEMETRY: '1',
-  };
+  }
 }
 
 function createIsolatedTestEnvironment(overrides?: Record<string, string>): {
-  env: NodeJS.ProcessEnv;
-  temporaryHome: string;
+  env: NodeJS.ProcessEnv
+  temporaryHome: string
 } {
-  const temporaryHome = mkdtempSync(join(tmpdir(), 'skills-cli-test-home-'));
-  const home = overrides?.HOME || overrides?.USERPROFILE || temporaryHome;
+  const temporaryHome = mkdtempSync(join(tmpdir(), 'skills-cli-test-home-'))
+  const home = overrides?.HOME || overrides?.USERPROFILE || temporaryHome
 
   return {
     temporaryHome,
@@ -138,17 +134,11 @@ function createIsolatedTestEnvironment(overrides?: Record<string, string>): {
       ...createTestHomeEnvironment(home),
       ...overrides,
     },
-  };
+  }
 }
 
-export function runCli(
-  args: string[],
-  cwd?: string,
-  env?: Record<string, string>,
-  timeout?: number,
-  input?: string
-): { stdout: string; stderr: string; exitCode: number } {
-  const { env: testEnv, temporaryHome } = createIsolatedTestEnvironment(env);
+export function runCli(args: string[], cwd?: string, env?: Record<string, string>, timeout?: number, input?: string): { stdout: string; stderr: string; exitCode: number } {
+  const { env: testEnv, temporaryHome } = createIsolatedTestEnvironment(env)
 
   try {
     const result = spawnSync(process.execPath, [CLI_PATH, ...args], {
@@ -158,25 +148,20 @@ export function runCli(
       stdio: ['pipe', 'pipe', 'pipe'],
       env: testEnv,
       timeout: timeout ?? 30000,
-    });
+    })
     return {
       stdout: stripAnsi(result.stdout || ''),
       stderr: stripAnsi(result.stderr || ''),
       exitCode: result.status ?? 1,
-    };
+    }
   } finally {
-    rmSync(temporaryHome, { recursive: true, force: true });
+    rmSync(temporaryHome, { recursive: true, force: true })
   }
 }
 
 /** Run the CLI without blocking the event loop, for tests with local servers. */
-export async function runCliAsync(
-  args: string[],
-  cwd?: string,
-  env?: Record<string, string>,
-  timeout?: number
-): Promise<{ stdout: string; stderr: string; exitCode: number }> {
-  const { env: testEnv, temporaryHome } = createIsolatedTestEnvironment(env);
+export async function runCliAsync(args: string[], cwd?: string, env?: Record<string, string>, timeout?: number): Promise<{ stdout: string; stderr: string; exitCode: number }> {
+  const { env: testEnv, temporaryHome } = createIsolatedTestEnvironment(env)
 
   try {
     try {
@@ -185,31 +170,26 @@ export async function runCliAsync(
         cwd,
         env: testEnv,
         timeout: timeout ?? 30000,
-      });
-      return { stdout: stripAnsi(result.stdout), stderr: stripAnsi(result.stderr), exitCode: 0 };
+      })
+      return { stdout: stripAnsi(result.stdout), stderr: stripAnsi(result.stderr), exitCode: 0 }
     } catch (error) {
-      const failure = error as { stdout?: string; stderr?: string; code?: number | string };
+      const failure = error as { stdout?: string; stderr?: string; code?: number | string }
       return {
         stdout: stripAnsi(failure.stdout ?? ''),
         stderr: stripAnsi(failure.stderr ?? ''),
         exitCode: typeof failure.code === 'number' ? failure.code : 1,
-      };
+      }
     }
   } finally {
-    rmSync(temporaryHome, { recursive: true, force: true });
+    rmSync(temporaryHome, { recursive: true, force: true })
   }
 }
 
 export function runCliOutput(args: string[], cwd?: string): string {
-  const result = runCli(args, cwd);
-  return result.stdout || result.stderr;
+  const result = runCli(args, cwd)
+  return result.stdout || result.stderr
 }
 
-export function runCliWithInput(
-  args: string[],
-  input: string,
-  cwd?: string,
-  env?: Record<string, string>
-): { stdout: string; stderr: string; exitCode: number } {
-  return runCli(args, cwd, env, undefined, input + '\n');
+export function runCliWithInput(args: string[], input: string, cwd?: string, env?: Record<string, string>): { stdout: string; stderr: string; exitCode: number } {
+  return runCli(args, cwd, env, undefined, input + '\n')
 }

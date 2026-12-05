@@ -31,19 +31,19 @@
     "dev": "node src/cli.ts",
     "exec:test": "node scripts/execute-tests.ts",
     "prepublishOnly": "npm run build",
-    "format": "prettier --write \"src/**/*.ts\" \"scripts/**/*.ts\"",
-    "format:check": "prettier --check \"src/**/*.ts\" \"scripts/**/*.ts\"",
+    "format": "vp fmt \"src/**/*.ts\" \"scripts/**/*.ts\"",
+    "format:check": "vp fmt --check \"src/**/*.ts\" \"scripts/**/*.ts\"",
     "prepare": "husky",
-    "test": "vitest",
-    "test:e2e": "vitest run --config e2e/vitest.config.ts",
+    "test": "vp test",
+    "test:e2e": "vp test run --config e2e/vitest.config.ts",
     "type-check": "tsc --noEmit && tsc --noEmit -p e2e",
     "publish:snapshot": "npm version prerelease --preid=snapshot --no-git-tag-version && npm publish --tag snapshot"
   },
   "lint-staged": {
-    "src/**/*.ts": "prettier --write",
-    "scripts/**/*.ts": "prettier --write",
-    "tests/**/*.ts": "prettier --write",
-    "e2e/**/*.ts": "prettier --write"
+    "src/**/*.ts": "vp fmt",
+    "scripts/**/*.ts": "vp fmt",
+    "tests/**/*.ts": "vp fmt",
+    "e2e/**/*.ts": "vp fmt"
   },
   "keywords": [
     "cli",
@@ -149,12 +149,12 @@
     "lint-staged": "^17.6.0",
     "obuild": "^0.4.45",
     "picocolors": "^1.1.1",
-    "prettier": "^3.9.10",
     "simple-git": "^4.0.2",
     "tsnapi": "^1.6.1",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0",
-    "xdg-basedir": "^5.1.0"
+    "vitest": "catalog:",
+    "xdg-basedir": "^5.1.0",
+    "vite-plus": "catalog:"
   },
   "engines": {
     "node": ">=22.20.0"

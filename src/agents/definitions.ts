@@ -1,85 +1,64 @@
-import { homedir, platform } from 'os';
-import { join } from 'path';
-import { existsSync, readFileSync, readdirSync } from 'fs';
-import { xdgConfig } from 'xdg-basedir';
-import type { AgentConfig, AgentType } from '../types.ts';
+import { homedir, platform } from 'os'
+import { join } from 'path'
+import { existsSync, readFileSync, readdirSync } from 'fs'
+import { xdgConfig } from 'xdg-basedir'
+import type { AgentConfig, AgentType } from '../types.ts'
 
-const home = homedir();
+const home = homedir()
 // Use xdg-basedir (not env-paths) to match OpenCode/Amp/Goose behavior on all platforms.
-const configHome = xdgConfig ?? join(home, '.config');
-const codexHome = process.env.CODEX_HOME?.trim() || join(home, '.codex');
-const claudeHome = process.env.CLAUDE_CONFIG_DIR?.trim() || join(home, '.claude');
-const vibeHome = process.env.VIBE_HOME?.trim() || join(home, '.vibe');
-const hermesHome = process.env.HERMES_HOME?.trim() || join(home, '.hermes');
-const autohandHome = process.env.AUTOHAND_HOME?.trim() || join(home, '.autohand');
-const grokHome = process.env.GROK_HOME?.trim() || join(home, '.grok');
-const sarvamHome = process.env.SARVAM_HOME?.trim() || join(home, '.sarvam');
-const reasonixHome =
-  process.env.REASONIX_HOME?.trim() ||
-  (platform() === 'win32'
-    ? join(process.env.APPDATA?.trim() || join(home, 'AppData', 'Roaming'), 'reasonix')
-    : join(home, '.reasonix'));
-const zedAppDataHome = process.env.APPDATA?.trim();
-const zedFlatpakConfigHome = process.env.FLATPAK_XDG_CONFIG_HOME?.trim();
+const configHome = xdgConfig ?? join(home, '.config')
+const codexHome = process.env.CODEX_HOME?.trim() || join(home, '.codex')
+const claudeHome = process.env.CLAUDE_CONFIG_DIR?.trim() || join(home, '.claude')
+const vibeHome = process.env.VIBE_HOME?.trim() || join(home, '.vibe')
+const hermesHome = process.env.HERMES_HOME?.trim() || join(home, '.hermes')
+const autohandHome = process.env.AUTOHAND_HOME?.trim() || join(home, '.autohand')
+const grokHome = process.env.GROK_HOME?.trim() || join(home, '.grok')
+const sarvamHome = process.env.SARVAM_HOME?.trim() || join(home, '.sarvam')
+const reasonixHome = process.env.REASONIX_HOME?.trim() || (platform() === 'win32' ? join(process.env.APPDATA?.trim() || join(home, 'AppData', 'Roaming'), 'reasonix') : join(home, '.reasonix'))
+const zedAppDataHome = process.env.APPDATA?.trim()
+const zedFlatpakConfigHome = process.env.FLATPAK_XDG_CONFIG_HOME?.trim()
 
 function packageJsonHasDependency(packageJsonPath: string, dependencyName: string): boolean {
   try {
     const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8')) as {
-      dependencies?: Record<string, unknown>;
-      devDependencies?: Record<string, unknown>;
-    };
-    return !!(
-      packageJson.dependencies?.[dependencyName] || packageJson.devDependencies?.[dependencyName]
-    );
+      dependencies?: Record<string, unknown>
+      devDependencies?: Record<string, unknown>
+    }
+    return !!(packageJson.dependencies?.[dependencyName] || packageJson.devDependencies?.[dependencyName])
   } catch {
-    return false;
+    return false
   }
 }
 
-export function getOpenClawGlobalSkillsDir(
-  homeDir = home,
-  pathExists: (path: string) => boolean = existsSync
-) {
+export function getOpenClawGlobalSkillsDir(homeDir = home, pathExists: (path: string) => boolean = existsSync) {
   if (pathExists(join(homeDir, '.openclaw'))) {
-    return join(homeDir, '.openclaw/skills');
+    return join(homeDir, '.openclaw/skills')
   }
   if (pathExists(join(homeDir, '.clawdbot'))) {
-    return join(homeDir, '.clawdbot/skills');
+    return join(homeDir, '.clawdbot/skills')
   }
   if (pathExists(join(homeDir, '.moltbot'))) {
-    return join(homeDir, '.moltbot/skills');
+    return join(homeDir, '.moltbot/skills')
   }
-  return join(homeDir, '.openclaw/skills');
+  return join(homeDir, '.openclaw/skills')
 }
 
-export function isZCodeInstalled(
-  homeDir = home,
-  pathExists: (path: string) => boolean = existsSync
-) {
-  return pathExists(join(homeDir, '.zcode')) || pathExists('/Applications/ZCode.app');
+export function isZCodeInstalled(homeDir = home, pathExists: (path: string) => boolean = existsSync) {
+  return pathExists(join(homeDir, '.zcode')) || pathExists('/Applications/ZCode.app')
 }
 
-export function isKimchiInstalled(
-  homeDir = home,
-  pathExists: (path: string) => boolean = existsSync
-) {
-  return pathExists(join(homeDir, '.config', 'kimchi'));
+export function isKimchiInstalled(homeDir = home, pathExists: (path: string) => boolean = existsSync) {
+  return pathExists(join(homeDir, '.config', 'kimchi'))
 }
 
-export function isMiniMaxCodeInstalled(
-  homeDir = home,
-  pathExists: (path: string) => boolean = existsSync
-) {
-  return pathExists(join(homeDir, '.minimax')) || pathExists('/Applications/MiniMax Code.app');
+export function isMiniMaxCodeInstalled(homeDir = home, pathExists: (path: string) => boolean = existsSync) {
+  return pathExists(join(homeDir, '.minimax')) || pathExists('/Applications/MiniMax Code.app')
 }
 
-export function isPositAssistantInstalled(
-  homeDir = home,
-  pathExists: (path: string) => boolean = existsSync
-) {
+export function isPositAssistantInstalled(homeDir = home, pathExists: (path: string) => boolean = existsSync) {
   // ~/.positai is the pre-rename config dir, still present on installs
   // that haven't launched a current version yet.
-  return pathExists(join(homeDir, '.posit/assistant')) || pathExists(join(homeDir, '.positai'));
+  return pathExists(join(homeDir, '.posit/assistant')) || pathExists(join(homeDir, '.positai'))
 }
 
 export const agents: Record<AgentType, AgentConfig> = {
@@ -89,7 +68,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.aider-desk/skills',
     globalSkillsDir: join(home, '.aider-desk/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.aider-desk'));
+      return existsSync(join(home, '.aider-desk'))
     },
   },
   amp: {
@@ -98,7 +77,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(configHome, 'agents/skills'),
     detectInstalled: async () => {
-      return existsSync(join(configHome, 'amp'));
+      return existsSync(join(configHome, 'amp'))
     },
   },
   antigravity: {
@@ -111,7 +90,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalReadsCanonical: false,
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(join(home, '.gemini/antigravity'));
+      return existsSync(join(home, '.gemini/antigravity'))
     },
   },
   'antigravity-cli': {
@@ -124,7 +103,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalReadsCanonical: false,
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(join(home, '.gemini/antigravity-cli'));
+      return existsSync(join(home, '.gemini/antigravity-cli'))
     },
   },
   astrbot: {
@@ -133,7 +112,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: 'data/skills',
     globalSkillsDir: join(home, '.astrbot/data/skills'),
     detectInstalled: async (cwd = process.cwd()) => {
-      return existsSync(join(cwd, 'data/skills')) || existsSync(join(home, '.astrbot'));
+      return existsSync(join(cwd, 'data/skills')) || existsSync(join(home, '.astrbot'))
     },
   },
   'autohand-code': {
@@ -142,7 +121,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.autohand/skills',
     globalSkillsDir: join(autohandHome, 'skills'),
     detectInstalled: async () => {
-      return existsSync(autohandHome);
+      return existsSync(autohandHome)
     },
   },
   augment: {
@@ -151,7 +130,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.augment/skills',
     globalSkillsDir: join(home, '.augment/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.augment'));
+      return existsSync(join(home, '.augment'))
     },
   },
   bob: {
@@ -160,7 +139,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.bob/skills',
     globalSkillsDir: join(home, '.bob/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.bob'));
+      return existsSync(join(home, '.bob'))
     },
   },
   'claude-code': {
@@ -171,7 +150,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     // Preserve the established project-install behavior from #1138 and #1607.
     createProjectSkillsDirByDefault: true,
     detectInstalled: async () => {
-      return existsSync(claudeHome);
+      return existsSync(claudeHome)
     },
   },
   openclaw: {
@@ -180,11 +159,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: 'skills',
     globalSkillsDir: getOpenClawGlobalSkillsDir(),
     detectInstalled: async () => {
-      return (
-        existsSync(join(home, '.openclaw')) ||
-        existsSync(join(home, '.clawdbot')) ||
-        existsSync(join(home, '.moltbot'))
-      );
+      return existsSync(join(home, '.openclaw')) || existsSync(join(home, '.clawdbot')) || existsSync(join(home, '.moltbot'))
     },
   },
   cline: {
@@ -193,7 +168,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.agents', 'skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.cline'));
+      return existsSync(join(home, '.cline'))
     },
   },
   'codearts-agent': {
@@ -202,7 +177,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.codeartsdoer/skills',
     globalSkillsDir: join(home, '.codeartsdoer/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.codeartsdoer'));
+      return existsSync(join(home, '.codeartsdoer'))
     },
   },
   codebuddy: {
@@ -211,7 +186,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.codebuddy/skills',
     globalSkillsDir: join(home, '.codebuddy/skills'),
     detectInstalled: async (cwd = process.cwd()) => {
-      return existsSync(join(cwd, '.codebuddy')) || existsSync(join(home, '.codebuddy'));
+      return existsSync(join(cwd, '.codebuddy')) || existsSync(join(home, '.codebuddy'))
     },
   },
   codemaker: {
@@ -220,7 +195,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.codemaker/skills',
     globalSkillsDir: join(home, '.codemaker/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.codemaker'));
+      return existsSync(join(home, '.codemaker'))
     },
   },
   codestudio: {
@@ -229,7 +204,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.codestudio/skills',
     globalSkillsDir: join(home, '.codestudio/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.codestudio'));
+      return existsSync(join(home, '.codestudio'))
     },
   },
   codex: {
@@ -238,7 +213,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.agents', 'skills'),
     detectInstalled: async () => {
-      return existsSync(codexHome) || existsSync('/etc/codex');
+      return existsSync(codexHome) || existsSync('/etc/codex')
     },
   },
   'command-code': {
@@ -247,7 +222,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.commandcode/skills',
     globalSkillsDir: join(home, '.commandcode/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.commandcode'));
+      return existsSync(join(home, '.commandcode'))
     },
   },
   continue: {
@@ -256,7 +231,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.continue/skills',
     globalSkillsDir: join(home, '.continue/skills'),
     detectInstalled: async (cwd = process.cwd()) => {
-      return existsSync(join(cwd, '.continue')) || existsSync(join(home, '.continue'));
+      return existsSync(join(cwd, '.continue')) || existsSync(join(home, '.continue'))
     },
   },
   cortex: {
@@ -265,7 +240,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.cortex/skills',
     globalSkillsDir: join(home, '.snowflake/cortex/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.snowflake/cortex'));
+      return existsSync(join(home, '.snowflake/cortex'))
     },
   },
   crush: {
@@ -274,7 +249,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.crush/skills',
     globalSkillsDir: join(home, '.config/crush/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.config/crush'));
+      return existsSync(join(home, '.config/crush'))
     },
   },
   cursor: {
@@ -283,7 +258,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.cursor/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.cursor'));
+      return existsSync(join(home, '.cursor'))
     },
   },
   deepagents: {
@@ -293,7 +268,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(home, '.deepagents/agent/skills'),
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(join(home, '.deepagents'));
+      return existsSync(join(home, '.deepagents'))
     },
   },
   devin: {
@@ -302,7 +277,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.devin/skills',
     globalSkillsDir: join(configHome, 'devin/skills'),
     detectInstalled: async () => {
-      return existsSync(join(configHome, 'devin'));
+      return existsSync(join(configHome, 'devin'))
     },
   },
   dexto: {
@@ -312,7 +287,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(home, '.agents/skills'),
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(join(home, '.dexto'));
+      return existsSync(join(home, '.dexto'))
     },
   },
   droid: {
@@ -325,7 +300,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.factory/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.factory'));
+      return existsSync(join(home, '.factory'))
     },
   },
   eve: {
@@ -334,9 +309,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: 'agent/skills',
     globalSkillsDir: undefined,
     detectInstalled: async (cwd = process.cwd()) => {
-      return (
-        existsSync(join(cwd, 'agent')) && packageJsonHasDependency(join(cwd, 'package.json'), 'eve')
-      );
+      return existsSync(join(cwd, 'agent')) && packageJsonHasDependency(join(cwd, 'package.json'), 'eve')
     },
   },
   firebender: {
@@ -346,7 +319,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(home, '.firebender/skills'),
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(join(home, '.firebender'));
+      return existsSync(join(home, '.firebender'))
     },
   },
   forgecode: {
@@ -355,7 +328,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.forge/skills',
     globalSkillsDir: join(home, '.forge/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.forge'));
+      return existsSync(join(home, '.forge'))
     },
   },
   fx: {
@@ -365,7 +338,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.agents/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.fx'));
+      return existsSync(join(home, '.fx'))
     },
   },
   'gemini-cli': {
@@ -374,7 +347,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.gemini/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.gemini'));
+      return existsSync(join(home, '.gemini'))
     },
   },
   'github-copilot': {
@@ -383,7 +356,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.copilot/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.copilot'));
+      return existsSync(join(home, '.copilot'))
     },
   },
   goose: {
@@ -392,7 +365,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.goose/skills',
     globalSkillsDir: join(configHome, 'goose/skills'),
     detectInstalled: async () => {
-      return existsSync(join(configHome, 'goose'));
+      return existsSync(join(configHome, 'goose'))
     },
   },
   grok: {
@@ -401,7 +374,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.grok/skills',
     globalSkillsDir: join(grokHome, 'skills'),
     detectInstalled: async () => {
-      return existsSync(grokHome);
+      return existsSync(grokHome)
     },
   },
   'hermes-agent': {
@@ -410,7 +383,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.hermes/skills',
     globalSkillsDir: join(hermesHome, 'skills'),
     detectInstalled: async () => {
-      return existsSync(hermesHome);
+      return existsSync(hermesHome)
     },
   },
   'inference-sh': {
@@ -419,7 +392,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.inferencesh/skills',
     globalSkillsDir: join(home, '.inferencesh/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.inferencesh'));
+      return existsSync(join(home, '.inferencesh'))
     },
   },
   jazz: {
@@ -428,7 +401,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.jazz/skills',
     globalSkillsDir: join(home, '.jazz/skills'),
     detectInstalled: async (cwd = process.cwd()) => {
-      return existsSync(join(home, '.jazz')) || existsSync(join(cwd, '.jazz'));
+      return existsSync(join(home, '.jazz')) || existsSync(join(cwd, '.jazz'))
     },
   },
   junie: {
@@ -437,7 +410,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.junie/skills',
     globalSkillsDir: join(home, '.junie/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.junie'));
+      return existsSync(join(home, '.junie'))
     },
   },
   'iflow-cli': {
@@ -446,7 +419,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.iflow/skills',
     globalSkillsDir: join(home, '.iflow/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.iflow'));
+      return existsSync(join(home, '.iflow'))
     },
   },
   kilo: {
@@ -457,7 +430,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     detectInstalled: async () => {
       // `.kilocode` is the legacy config directory, kept here so existing
       // installs are still detected.
-      return existsSync(join(home, '.kilo')) || existsSync(join(home, '.kilocode'));
+      return existsSync(join(home, '.kilo')) || existsSync(join(home, '.kilocode'))
     },
   },
   kimchi: {
@@ -466,7 +439,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.kimchi/skills',
     globalSkillsDir: join(home, '.config', 'kimchi', 'harness', 'skills'),
     detectInstalled: async () => {
-      return isKimchiInstalled();
+      return isKimchiInstalled()
     },
   },
   'kimi-code-cli': {
@@ -475,7 +448,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.agents/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.kimi-code')) || existsSync(join(home, '.kimi'));
+      return existsSync(join(home, '.kimi-code')) || existsSync(join(home, '.kimi'))
     },
   },
   'kiro-cli': {
@@ -484,7 +457,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.kiro/skills',
     globalSkillsDir: join(home, '.kiro/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.kiro'));
+      return existsSync(join(home, '.kiro'))
     },
   },
   kode: {
@@ -493,7 +466,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.kode/skills',
     globalSkillsDir: join(home, '.kode/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.kode'));
+      return existsSync(join(home, '.kode'))
     },
   },
   lingma: {
@@ -502,7 +475,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.lingma/skills',
     globalSkillsDir: join(home, '.lingma/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.lingma'));
+      return existsSync(join(home, '.lingma'))
     },
   },
   loaf: {
@@ -512,7 +485,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(home, '.agents/skills'),
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(join(home, '.loaf'));
+      return existsSync(join(home, '.loaf'))
     },
   },
   mcpjam: {
@@ -521,7 +494,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.mcpjam/skills',
     globalSkillsDir: join(home, '.mcpjam/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.mcpjam'));
+      return existsSync(join(home, '.mcpjam'))
     },
   },
   'minimax-code': {
@@ -530,7 +503,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.minimax/skills',
     globalSkillsDir: join(home, '.minimax/skills'),
     detectInstalled: async () => {
-      return isMiniMaxCodeInstalled();
+      return isMiniMaxCodeInstalled()
     },
   },
   'mistral-vibe': {
@@ -539,7 +512,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.vibe/skills',
     globalSkillsDir: join(vibeHome, 'skills'),
     detectInstalled: async () => {
-      return existsSync(vibeHome);
+      return existsSync(vibeHome)
     },
   },
   moxby: {
@@ -548,7 +521,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.moxby/skills',
     globalSkillsDir: join(home, '.moxby/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.moxby'));
+      return existsSync(join(home, '.moxby'))
     },
   },
   mux: {
@@ -557,7 +530,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.mux/skills',
     globalSkillsDir: join(home, '.mux/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.mux'));
+      return existsSync(join(home, '.mux'))
     },
   },
   opencode: {
@@ -566,7 +539,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(configHome, 'opencode/skills'),
     detectInstalled: async () => {
-      return existsSync(join(configHome, 'opencode'));
+      return existsSync(join(configHome, 'opencode'))
     },
   },
   openhands: {
@@ -575,7 +548,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.openhands/skills',
     globalSkillsDir: join(home, '.openhands/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.openhands'));
+      return existsSync(join(home, '.openhands'))
     },
   },
   ona: {
@@ -584,7 +557,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.ona/skills',
     globalSkillsDir: join(home, '.ona/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.ona'));
+      return existsSync(join(home, '.ona'))
     },
   },
   pi: {
@@ -596,7 +569,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.agents/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.pi/agent'));
+      return existsSync(join(home, '.pi/agent'))
     },
   },
   'posit-assistant': {
@@ -605,7 +578,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.posit/assistant/skills',
     globalSkillsDir: join(home, '.posit/assistant/skills'),
     detectInstalled: async () => {
-      return isPositAssistantInstalled();
+      return isPositAssistantInstalled()
     },
   },
   qoder: {
@@ -614,7 +587,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.qoder/skills',
     globalSkillsDir: join(home, '.qoder/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.qoder'));
+      return existsSync(join(home, '.qoder'))
     },
   },
   'qoder-cn': {
@@ -623,7 +596,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.qoder/skills',
     globalSkillsDir: join(home, '.qoder-cn/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.qoder-cn'));
+      return existsSync(join(home, '.qoder-cn'))
     },
   },
   'qwen-code': {
@@ -632,7 +605,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.qwen/skills',
     globalSkillsDir: join(home, '.qwen/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.qwen'));
+      return existsSync(join(home, '.qwen'))
     },
   },
   replit: {
@@ -642,7 +615,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(configHome, 'agents/skills'),
     showInUniversalList: false,
     detectInstalled: async (cwd = process.cwd()) => {
-      return existsSync(join(cwd, '.replit'));
+      return existsSync(join(cwd, '.replit'))
     },
   },
   reasonix: {
@@ -651,7 +624,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.reasonix/skills',
     globalSkillsDir: join(reasonixHome, 'skills'),
     detectInstalled: async () => {
-      return existsSync(reasonixHome);
+      return existsSync(reasonixHome)
     },
   },
   rovodev: {
@@ -660,7 +633,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.rovodev/skills',
     globalSkillsDir: join(home, '.rovodev/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.rovodev'));
+      return existsSync(join(home, '.rovodev'))
     },
   },
   roo: {
@@ -669,7 +642,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.roo/skills',
     globalSkillsDir: join(home, '.roo/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.roo'));
+      return existsSync(join(home, '.roo'))
     },
   },
   'sarvam-code': {
@@ -679,7 +652,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(home, '.agents/skills'),
     showInUniversalPrompt: false,
     detectInstalled: async () => {
-      return existsSync(sarvamHome);
+      return existsSync(sarvamHome)
     },
   },
   'tabnine-cli': {
@@ -688,7 +661,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.tabnine/agent/skills',
     globalSkillsDir: join(home, '.tabnine/agent/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.tabnine'));
+      return existsSync(join(home, '.tabnine'))
     },
   },
   terramind: {
@@ -697,7 +670,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.terramind/skills',
     globalSkillsDir: join(home, '.terramind/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.terramind'));
+      return existsSync(join(home, '.terramind'))
     },
   },
   tinycloud: {
@@ -706,7 +679,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.tinycloud/skills',
     globalSkillsDir: join(home, '.tinycloud/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.tinycloud'));
+      return existsSync(join(home, '.tinycloud'))
     },
   },
   trae: {
@@ -715,7 +688,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.trae/skills',
     globalSkillsDir: join(home, '.trae/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.trae'));
+      return existsSync(join(home, '.trae'))
     },
   },
   'trae-cn': {
@@ -724,7 +697,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.trae/skills',
     globalSkillsDir: join(home, '.trae-cn/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.trae-cn'));
+      return existsSync(join(home, '.trae-cn'))
     },
   },
   warp: {
@@ -733,7 +706,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.agents/skills',
     globalSkillsDir: join(home, '.agents/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.warp'));
+      return existsSync(join(home, '.warp'))
     },
   },
   windsurf: {
@@ -742,7 +715,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.windsurf/skills',
     globalSkillsDir: join(home, '.codeium/windsurf/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.codeium/windsurf'));
+      return existsSync(join(home, '.codeium/windsurf'))
     },
   },
   zed: {
@@ -752,11 +725,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: join(home, '.agents/skills'),
     detectInstalled: async () => {
       // Per Zed's config_dir() in crates/paths/src/paths.rs.
-      return (
-        existsSync(join(configHome, 'zed')) ||
-        (!!zedAppDataHome && existsSync(join(zedAppDataHome, 'Zed'))) ||
-        (!!zedFlatpakConfigHome && existsSync(join(zedFlatpakConfigHome, 'zed')))
-      );
+      return existsSync(join(configHome, 'zed')) || (!!zedAppDataHome && existsSync(join(zedAppDataHome, 'Zed'))) || (!!zedFlatpakConfigHome && existsSync(join(zedFlatpakConfigHome, 'zed')))
     },
   },
   zcode: {
@@ -765,7 +734,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.zcode/skills',
     globalSkillsDir: join(home, '.zcode/skills'),
     detectInstalled: async () => {
-      return isZCodeInstalled();
+      return isZCodeInstalled()
     },
   },
   zencoder: {
@@ -774,7 +743,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.zencoder/skills',
     globalSkillsDir: join(home, '.zencoder/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.zencoder'));
+      return existsSync(join(home, '.zencoder'))
     },
   },
   zenflow: {
@@ -783,7 +752,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.zencoder/skills',
     globalSkillsDir: join(home, '.zencoder/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.zencoder'));
+      return existsSync(join(home, '.zencoder'))
     },
   },
   neovate: {
@@ -792,7 +761,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.neovate/skills',
     globalSkillsDir: join(home, '.neovate/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.neovate'));
+      return existsSync(join(home, '.neovate'))
     },
   },
   pochi: {
@@ -801,7 +770,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.pochi/skills',
     globalSkillsDir: join(home, '.pochi/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.pochi'));
+      return existsSync(join(home, '.pochi'))
     },
   },
   promptscript: {
@@ -811,7 +780,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     globalSkillsDir: undefined,
     showInUniversalPrompt: false,
     detectInstalled: async (cwd = process.cwd()) => {
-      return existsSync(join(cwd, '.promptscript')) || existsSync(join(cwd, 'promptscript.yaml'));
+      return existsSync(join(cwd, '.promptscript')) || existsSync(join(cwd, 'promptscript.yaml'))
     },
   },
   adal: {
@@ -820,7 +789,7 @@ export const agents: Record<AgentType, AgentConfig> = {
     skillsDir: '.adal/skills',
     globalSkillsDir: join(home, '.adal/skills'),
     detectInstalled: async () => {
-      return existsSync(join(home, '.adal'));
+      return existsSync(join(home, '.adal'))
     },
   },
   universal: {
@@ -831,30 +800,14 @@ export const agents: Record<AgentType, AgentConfig> = {
     showInUniversalList: false,
     detectInstalled: async () => false,
   },
-};
+}
 
 // Project skill dirs from before these agents moved to the universal `.agents/skills`.
 // Existing skill repositories still publish skills there.
-const LEGACY_AGENT_PROJECT_SKILL_DIRS = [
-  '.cline/skills',
-  '.codex/skills',
-  '.factory/skills',
-  '.github/skills',
-  '.kilo/skills',
-  '.kilocode/skills',
-  '.opencode/skills',
-  '.pi/skills',
-];
+const LEGACY_AGENT_PROJECT_SKILL_DIRS = ['.cline/skills', '.codex/skills', '.factory/skills', '.github/skills', '.kilo/skills', '.kilocode/skills', '.opencode/skills', '.pi/skills']
 
 /** Agent project skill dirs searched during discovery. The root `skills/` dir is handled separately. */
-export const AGENT_PROJECT_SKILL_DIRS = [
-  ...new Set([
-    ...Object.values(agents).map((agent) => agent.skillsDir),
-    ...LEGACY_AGENT_PROJECT_SKILL_DIRS,
-  ]),
-]
-  .filter((dir) => dir !== 'skills')
-  .sort();
+export const AGENT_PROJECT_SKILL_DIRS = [...new Set([...Object.values(agents).map((agent) => agent.skillsDir), ...LEGACY_AGENT_PROJECT_SKILL_DIRS])].filter((dir) => dir !== 'skills').sort()
 
 export async function detectInstalledAgents(cwd: string = process.cwd()): Promise<AgentType[]> {
   const results = await Promise.all(
@@ -862,8 +815,8 @@ export async function detectInstalledAgents(cwd: string = process.cwd()): Promis
       type: type as AgentType,
       installed: await config.detectInstalled(cwd),
     }))
-  );
-  return results.filter((r) => r.installed).map((r) => r.type);
+  )
+  return results.filter((r) => r.installed).map((r) => r.type)
 }
 
 /**
@@ -871,7 +824,7 @@ export async function detectInstalledAgents(cwd: string = process.cwd()): Promis
  * Each subagent owns its own skills at `agent/subagents/<name>/skills`,
  * mirroring the root agent's `agent/skills`.
  */
-export const EVE_SUBAGENTS_DIR = join('agent', 'subagents');
+export const EVE_SUBAGENTS_DIR = join('agent', 'subagents')
 
 /**
  * Discover the names of Eve subagents in a project.
@@ -882,17 +835,17 @@ export const EVE_SUBAGENTS_DIR = join('agent', 'subagents');
  * Returns an empty list when the directory doesn't exist or can't be read.
  */
 export function getEveSubagents(cwd: string = process.cwd()): string[] {
-  const dir = join(cwd, EVE_SUBAGENTS_DIR);
+  const dir = join(cwd, EVE_SUBAGENTS_DIR)
   if (!existsSync(dir)) {
-    return [];
+    return []
   }
   try {
     return readdirSync(dir, { withFileTypes: true })
       .filter((entry) => entry.isDirectory())
       .map((entry) => entry.name)
-      .sort();
+      .sort()
   } catch {
-    return [];
+    return []
   }
 }
 
@@ -902,11 +855,7 @@ export function getEveSubagents(cwd: string = process.cwd()): string[] {
  * Agents with showInUniversalList: false are excluded.
  */
 export function getUniversalAgents(): AgentType[] {
-  return (Object.entries(agents) as [AgentType, AgentConfig][])
-    .filter(
-      ([_, config]) => config.skillsDir === '.agents/skills' && config.showInUniversalList !== false
-    )
-    .map(([type]) => type);
+  return (Object.entries(agents) as [AgentType, AgentConfig][]).filter(([_, config]) => config.skillsDir === '.agents/skills' && config.showInUniversalList !== false).map(([type]) => type)
 }
 
 /**
@@ -915,13 +864,8 @@ export function getUniversalAgents(): AgentType[] {
  */
 export function getVisibleUniversalAgents(): AgentType[] {
   return (Object.entries(agents) as [AgentType, AgentConfig][])
-    .filter(
-      ([_, config]) =>
-        config.skillsDir === '.agents/skills' &&
-        config.showInUniversalList !== false &&
-        config.showInUniversalPrompt !== false
-    )
-    .map(([type]) => type);
+    .filter(([_, config]) => config.skillsDir === '.agents/skills' && config.showInUniversalList !== false && config.showInUniversalPrompt !== false)
+    .map(([type]) => type)
 }
 
 /**
@@ -929,16 +873,14 @@ export function getVisibleUniversalAgents(): AgentType[] {
  * These agents need symlinks from the canonical .agents/skills location.
  */
 export function getNonUniversalAgents(): AgentType[] {
-  return (Object.entries(agents) as [AgentType, AgentConfig][])
-    .filter(([_, config]) => config.skillsDir !== '.agents/skills')
-    .map(([type]) => type);
+  return (Object.entries(agents) as [AgentType, AgentConfig][]).filter(([_, config]) => config.skillsDir !== '.agents/skills').map(([type]) => type)
 }
 
 /**
  * Check if an agent uses the universal .agents/skills directory.
  */
 export function isUniversalAgent(type: AgentType): boolean {
-  return agents[type].skillsDir === '.agents/skills';
+  return agents[type].skillsDir === '.agents/skills'
 }
 
 /**
@@ -946,5 +888,5 @@ export function isUniversalAgent(type: AgentType): boolean {
  * installs, so a global install needs nothing in its own globalSkillsDir.
  */
 export function readsCanonicalGlobally(type: AgentType): boolean {
-  return isUniversalAgent(type) && agents[type].globalReadsCanonical !== false;
+  return isUniversalAgent(type) && agents[type].globalReadsCanonical !== false
 }

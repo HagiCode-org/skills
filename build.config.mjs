@@ -1,5 +1,5 @@
-import { defineBuildConfig } from 'obuild/config';
-import ApiSnapshot from 'tsnapi/rolldown';
+import { defineBuildConfig } from 'obuild/config'
+import ApiSnapshot from 'tsnapi/rolldown'
 
 // https://github.com/unjs/obuild
 export default defineBuildConfig({
@@ -18,4 +18,4 @@ export default defineBuildConfig({
       },
     },
   ],
-});
+})

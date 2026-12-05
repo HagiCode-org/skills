@@ -1,37 +1,37 @@
 #!/usr/bin/env node
 
-import { readFileSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { runAdd, parseAddOptions } from './commands/add/add.ts';
-import { initTelemetry } from './commands/add/pipeline.ts';
-import { diagnostics, formatError } from './diagnostics.ts';
-import { runFind } from './commands/find.ts';
-import { runInit } from './commands/init.ts';
-import { runInstallFromLock } from './commands/install.ts';
-import { runList } from './commands/list.ts';
-import { removeCommand, parseRemoveOptions } from './commands/remove.ts';
-import { runSync, parseSyncOptions } from './commands/sync.ts';
-import { flushTelemetry } from './utils/telemetry.ts';
-import { isRunningInAgent } from './agents/detect.ts';
-import { runUpdate } from './commands/update/update.ts';
-import { runUse, parseUseOptions } from './commands/use.ts';
-import { BOLD, DIM, GRAYS, RESET, TEXT } from './ui/color.ts';
+import { readFileSync } from 'fs'
+import { join, dirname } from 'path'
+import { fileURLToPath } from 'url'
+import { runAdd, parseAddOptions } from './commands/add/add.ts'
+import { initTelemetry } from './commands/add/pipeline.ts'
+import { diagnostics, formatError } from './diagnostics.ts'
+import { runFind } from './commands/find.ts'
+import { runInit } from './commands/init.ts'
+import { runInstallFromLock } from './commands/install.ts'
+import { runList } from './commands/list.ts'
+import { removeCommand, parseRemoveOptions } from './commands/remove.ts'
+import { runSync, parseSyncOptions } from './commands/sync.ts'
+import { flushTelemetry } from './utils/telemetry.ts'
+import { isRunningInAgent } from './agents/detect.ts'
+import { runUpdate } from './commands/update/update.ts'
+import { runUse, parseUseOptions } from './commands/use.ts'
+import { BOLD, DIM, GRAYS, RESET, TEXT } from './ui/color.ts'
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
+const __dirname = dirname(fileURLToPath(import.meta.url))
 
 function getVersion(): string {
   try {
-    const pkgPath = join(__dirname, '..', 'package.json');
-    const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'));
-    return pkg.version;
+    const pkgPath = join(__dirname, '..', 'package.json')
+    const pkg = JSON.parse(readFileSync(pkgPath, 'utf-8'))
+    return pkg.version
   } catch {
-    return '0.0.0';
+    return '0.0.0'
   }
 }
 
-const VERSION = getVersion();
-initTelemetry(VERSION);
+const VERSION = getVersion()
+initTelemetry(VERSION)
 
 const LOGO_LINES = [
   '███████╗██╗  ██╗██╗██╗     ██╗     ███████╗',
@@ -40,54 +40,36 @@ const LOGO_LINES = [
   '╚════██║██╔═██╗ ██║██║     ██║     ╚════██║',
   '███████║██║  ██╗██║███████╗███████╗███████║',
   '╚══════╝╚═╝  ╚═╝╚═╝╚══════╝╚══════╝╚══════╝',
-];
+]
 
 function showLogo(): void {
-  console.log();
+  console.log()
   LOGO_LINES.forEach((line, i) => {
-    console.log(`${GRAYS[i]}${line}${RESET}`);
-  });
+    console.log(`${GRAYS[i]}${line}${RESET}`)
+  })
 }
 
 function showBanner(): void {
-  showLogo();
-  console.log();
-  console.log(`${DIM}The open agent skills ecosystem${RESET}`);
-  console.log();
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills add ${DIM}<package>${RESET}        ${DIM}Add a new skill${RESET}`
-  );
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills use ${DIM}<package>@<skill>${RESET} ${DIM}Use a skill without installing${RESET}`
-  );
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills remove${RESET}               ${DIM}Remove installed skills${RESET}`
-  );
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills list${RESET}                 ${DIM}List installed skills${RESET}`
-  );
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills find ${DIM}[query]${RESET}         ${DIM}Search for skills${RESET}`
-  );
-  console.log();
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills update${RESET}               ${DIM}Update installed skills${RESET}`
-  );
-  console.log();
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills install${RESET}              ${DIM}Restore from skills-lock.json${RESET}`
-  );
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills init ${DIM}[name]${RESET}          ${DIM}Create a new skill${RESET}`
-  );
-  console.log(
-    `  ${DIM}$${RESET} ${TEXT}npx skills sync${RESET}                 ${DIM}Sync skills from node_modules${RESET}`
-  );
-  console.log();
-  console.log(`${DIM}try:${RESET} npx skills add vercel-labs/agent-skills`);
-  console.log();
-  console.log(`Discover more skills at ${TEXT}https://skills.sh/${RESET}`);
-  console.log();
+  showLogo()
+  console.log()
+  console.log(`${DIM}The open agent skills ecosystem${RESET}`)
+  console.log()
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills add ${DIM}<package>${RESET}        ${DIM}Add a new skill${RESET}`)
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills use ${DIM}<package>@<skill>${RESET} ${DIM}Use a skill without installing${RESET}`)
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills remove${RESET}               ${DIM}Remove installed skills${RESET}`)
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills list${RESET}                 ${DIM}List installed skills${RESET}`)
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills find ${DIM}[query]${RESET}         ${DIM}Search for skills${RESET}`)
+  console.log()
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills update${RESET}               ${DIM}Update installed skills${RESET}`)
+  console.log()
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills install${RESET}              ${DIM}Restore from skills-lock.json${RESET}`)
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills init ${DIM}[name]${RESET}          ${DIM}Create a new skill${RESET}`)
+  console.log(`  ${DIM}$${RESET} ${TEXT}npx skills sync${RESET}                 ${DIM}Sync skills from node_modules${RESET}`)
+  console.log()
+  console.log(`${DIM}try:${RESET} npx skills add vercel-labs/agent-skills`)
+  console.log()
+  console.log(`Discover more skills at ${TEXT}https://skills.sh/${RESET}`)
+  console.log()
 }
 
 function showHelp(): void {
@@ -116,18 +98,14 @@ function showHelp(): void {
     ['skills init my-skill'],
     ['skills sync', 'sync from node_modules'],
     ['skills sync -y', 'sync without prompts'],
-  ];
-  const exampleWidth = Math.max(
-    ...examples.filter(([, description]) => description).map(([command]) => command.length)
-  );
+  ]
+  const exampleWidth = Math.max(...examples.filter(([, description]) => description).map(([command]) => command.length))
   const formattedExamples = examples
     .map(([command, description]) => {
-      const comment = description
-        ? `${' '.repeat(exampleWidth - command.length + 2)}${DIM}# ${description}${RESET}`
-        : '';
-      return `  ${DIM}$${RESET} ${command}${comment}`;
+      const comment = description ? `${' '.repeat(exampleWidth - command.length + 2)}${DIM}# ${description}${RESET}` : ''
+      return `  ${DIM}$${RESET} ${command}${comment}`
     })
-    .join('\n');
+    .join('\n')
   console.log(`
 ${BOLD}Usage:${RESET} skills <command> [options]
 
@@ -227,7 +205,7 @@ ${BOLD}Examples:${RESET}
 ${formattedExamples}
 
 Discover more skills at ${TEXT}https://skills.sh/${RESET}
-`);
+`)
 }
 
 function showRemoveHelp(): void {
@@ -259,7 +237,7 @@ ${BOLD}Examples:${RESET}
   ${DIM}$${RESET} skills remove --skill '*' -a cursor      ${DIM}# remove all skills from cursor${RESET}
 
 Discover more skills at ${TEXT}https://skills.sh/${RESET}
-`);
+`)
 }
 
 // ============================================
@@ -267,36 +245,30 @@ Discover more skills at ${TEXT}https://skills.sh/${RESET}
 // ============================================
 
 async function main(): Promise<void> {
-  const args = process.argv.slice(2);
-  const inAgent = await isRunningInAgent();
+  const args = process.argv.slice(2)
+  const inAgent = await isRunningInAgent()
 
   if (args.length === 0) {
     if (!inAgent) {
-      showBanner();
+      showBanner()
     }
-    return;
+    return
   }
 
-  const command = args[0]!;
-  const restArgs = args.slice(1);
+  const command = args[0]!
+  const restArgs = args.slice(1)
 
   // Subcommand --help / -h must short-circuit before dispatch so that running
   // e.g. `skills update --help` prints help instead of executing the update
   // flow. Without this pre-check, every subcommand handler that doesn't
   // inspect `--help` itself ends up running its side-effecting work.
-  if (
-    command !== '--help' &&
-    command !== '-h' &&
-    command !== '--version' &&
-    command !== '-v' &&
-    (restArgs.includes('--help') || restArgs.includes('-h'))
-  ) {
+  if (command !== '--help' && command !== '-h' && command !== '--version' && command !== '-v' && (restArgs.includes('--help') || restArgs.includes('-h'))) {
     if (command === 'remove' || command === 'rm' || command === 'r') {
-      showRemoveHelp();
+      showRemoveHelp()
     } else {
-      showHelp();
+      showHelp()
     }
-    return;
+    return
   }
 
   switch (command) {
@@ -304,95 +276,91 @@ async function main(): Promise<void> {
     case 'search':
     case 'f':
     case 's':
-      if (!inAgent) showLogo();
-      console.log();
-      await runFind(restArgs);
-      break;
+      if (!inAgent) showLogo()
+      console.log()
+      await runFind(restArgs)
+      break
     case 'init':
-      if (!inAgent) showLogo();
-      console.log();
-      runInit(restArgs);
-      break;
+      if (!inAgent) showLogo()
+      console.log()
+      runInit(restArgs)
+      break
     // Pre-1.9 name, kept as a compatibility alias
     case 'experimental_install': {
-      if (!inAgent) showLogo();
-      await runInstallFromLock(restArgs);
-      break;
+      if (!inAgent) showLogo()
+      await runInstallFromLock(restArgs)
+      break
     }
     case 'i':
     case 'install':
     case 'a':
     case 'add': {
-      const { source: addSource, options: addOpts, errors } = parseAddOptions(restArgs);
+      const { source: addSource, options: addOpts, errors } = parseAddOptions(restArgs)
       // `skills install` with no source restores skills-lock.json, like `npm install`
       if ((command === 'i' || command === 'install') && addSource.length === 0) {
-        if (!inAgent) showLogo();
-        await runInstallFromLock(restArgs);
-        break;
+        if (!inAgent) showLogo()
+        await runInstallFromLock(restArgs)
+        break
       }
       // JSON mode must keep stdout parseable — no logo
-      if (!inAgent && !addOpts.json && !addOpts.quiet) showLogo();
+      if (!inAgent && !addOpts.json && !addOpts.quiet) showLogo()
       if (errors.length > 0) {
-        for (const error of errors) console.error(`Error: ${formatError(error)}`);
+        for (const error of errors) console.error(`Error: ${formatError(error)}`)
         // JSON mode promises exactly one JSON value on stdout, even here
-        if (addOpts.json) console.log('[]');
-        process.exitCode = 1;
-        break;
+        if (addOpts.json) console.log('[]')
+        process.exitCode = 1
+        break
       }
-      await runAdd(addSource, addOpts);
-      break;
+      await runAdd(addSource, addOpts)
+      break
     }
     case 'use': {
-      const {
-        source: useSource,
-        options: useOptions,
-        errors: useErrors,
-      } = parseUseOptions(restArgs);
-      await runUse(useSource, useOptions, useErrors);
-      break;
+      const { source: useSource, options: useOptions, errors: useErrors } = parseUseOptions(restArgs)
+      await runUse(useSource, useOptions, useErrors)
+      break
     }
     case 'remove':
     case 'rm':
     case 'r': {
-      const { skills, options: removeOptions } = parseRemoveOptions(restArgs);
-      await removeCommand(skills, removeOptions);
-      break;
+      const { skills, options: removeOptions } = parseRemoveOptions(restArgs)
+      await removeCommand(skills, removeOptions)
+      break
     }
     case 'sync':
     // Pre-1.9 name, kept as a compatibility alias
     case 'experimental_sync': {
-      if (!inAgent) showLogo();
-      const { options: syncOptions } = parseSyncOptions(restArgs);
-      await runSync(restArgs, syncOptions);
-      break;
+      if (!inAgent) showLogo()
+      const { options: syncOptions } = parseSyncOptions(restArgs)
+      await runSync(restArgs, syncOptions)
+      break
     }
     case 'list':
     case 'ls':
-      await runList(restArgs);
-      break;
+      await runList(restArgs)
+      break
     case 'check':
     case 'update':
     case 'upgrade':
       try {
-        await runUpdate(restArgs, command === 'check' ? 'check' : 'update');
+        await runUpdate(restArgs, command === 'check' ? 'check' : 'update')
       } catch (error) {
-        if (!diagnostics.is(error)) throw error;
-        console.error(`Error: ${formatError(error)}`);
-        process.exitCode = 1;
+        if (!diagnostics.is(error)) throw error
+        console.error(`Error: ${formatError(error)}`)
+        process.exitCode = 1
       }
-      break;
+      break
     case '--help':
     case '-h':
-      showHelp();
-      break;
+      showHelp()
+      break
     case '--version':
     case '-v':
-      console.log(VERSION);
-      break;
+      console.log(VERSION)
+      break
 
     default:
-      console.log(formatError(diagnostics.SKILLS_UNKNOWN_COMMAND({ command })));
-      process.exitCode = 1;
+      console.log(formatError(diagnostics.SKILLS_UNKNOWN_COMMAND({ command })))
+      process.exitCode = 1
   }
 }
 
@@ -407,9 +375,9 @@ main()
       !diagnostics.SKILLS_OPTION_REQUIRES_VALUE.is(error) &&
       !diagnostics.SKILLS_OPTION_TAKES_NO_VALUE.is(error)
     ) {
-      throw error;
+      throw error
     }
-    console.error(`Error: ${formatError(error)}`);
-    process.exitCode = 1;
+    console.error(`Error: ${formatError(error)}`)
+    process.exitCode = 1
   })
-  .finally(() => flushTelemetry());
+  .finally(() => flushTelemetry())

@@ -30,22 +30,22 @@ const PASSTHROUGH = [
   'npm_config_registry',
   'GITHUB_TOKEN',
   'GH_TOKEN',
-];
+]
 
 export function cleanEnv(extra: Record<string, string | undefined> = {}): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
+  const env: NodeJS.ProcessEnv = {}
   for (const key of PASSTHROUGH) {
-    const value = process.env[key];
-    if (value !== undefined) env[key] = value;
+    const value = process.env[key]
+    if (value !== undefined) env[key] = value
   }
-  env.DISABLE_TELEMETRY = '1';
-  env.NO_COLOR = '1';
+  env.DISABLE_TELEMETRY = '1'
+  env.NO_COLOR = '1'
   // Keep git from reading the developer's ~/.gitconfig or /etc/gitconfig.
-  env.GIT_CONFIG_NOSYSTEM = '1';
-  env.GIT_TERMINAL_PROMPT = '0';
+  env.GIT_CONFIG_NOSYSTEM = '1'
+  env.GIT_TERMINAL_PROMPT = '0'
   for (const [key, value] of Object.entries(extra)) {
-    if (value === undefined) delete env[key];
-    else env[key] = value;
+    if (value === undefined) delete env[key]
+    else env[key] = value
   }
-  return env;
+  return env
 }

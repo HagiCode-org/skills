@@ -1,45 +1,40 @@
-import { AsyncLocalStorage } from 'node:async_hooks';
-import { defineDiagnostics, Diagnostic, type InferDiagnosticCodes } from 'nostics';
-import { ansiFormatter } from 'nostics/formatters/ansi';
-import { pc } from './ui/color.ts';
+import { AsyncLocalStorage } from 'node:async_hooks'
+import { defineDiagnostics, Diagnostic, type InferDiagnosticCodes } from 'nostics'
+import { ansiFormatter } from 'nostics/formatters/ansi'
+import { pc } from './ui/color.ts'
 
 // An empty fix is omitted from the output.
-const availableSkills = (names: string[]) =>
-  names.length > 0 ? ['Available skills:', ...names.map((name) => `  - ${name}`)].join('\n') : '';
+const availableSkills = (names: string[]) => (names.length > 0 ? ['Available skills:', ...names.map((name) => `  - ${name}`)].join('\n') : '')
 
 const editDistance = (a: string, b: string) => {
-  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j)
   for (let i = 1; i <= a.length; i++) {
-    const row = [i];
+    const row = [i]
     for (let j = 1; j <= b.length; j++) {
-      row[j] = Math.min(
-        prev[j]! + 1,
-        row[j - 1]! + 1,
-        prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1)
-      );
+      row[j] = Math.min(prev[j]! + 1, row[j - 1]! + 1, prev[j - 1]! + (a[i - 1] === b[j - 1] ? 0 : 1))
     }
-    prev = row;
+    prev = row
   }
-  return prev[b.length]!;
-};
+  return prev[b.length]!
+}
 
 // Agent ids an unknown name most likely stands for: one contains the other once
 // case and separators are ignored (claude -> claude-code, cursor-cli -> cursor),
 // or else a typo of at most two edits (cursr -> cursor).
 // A name that matches more than three ids is too vague to suggest from.
 const closestAgents = (name: string, valid: string[]) => {
-  const key = (id: string) => id.toLowerCase().replace(/[^a-z0-9]/g, '');
-  const wanted = key(name);
-  if (wanted.length <= 2) return [];
+  const key = (id: string) => id.toLowerCase().replace(/[^a-z0-9]/g, '')
+  const wanted = key(name)
+  if (wanted.length <= 2) return []
   let matches = valid.filter((id) => {
-    const known = key(id);
-    return known.includes(wanted) || (known.length > 2 && wanted.includes(known));
-  });
+    const known = key(id)
+    return known.includes(wanted) || (known.length > 2 && wanted.includes(known))
+  })
   if (matches.length === 0 && wanted.length > 3) {
-    matches = valid.filter((id) => editDistance(key(id), wanted) <= 2);
+    matches = valid.filter((id) => editDistance(key(id), wanted) <= 2)
   }
-  return matches.length <= 3 ? matches : [];
-};
+  return matches.length <= 3 ? matches : []
+}
 
 /**
  * Codes are `SKILLS_<WHAT_WENT_WRONG>` and permanent: never rename or reuse
@@ -55,9 +50,9 @@ const baseDiagnostics = defineDiagnostics({
     SKILLS_INVALID_AGENTS: {
       why: (p: { invalid: string[]; valid: string[] }) => `Invalid agents: ${p.invalid.join(', ')}`,
       fix: (p: { invalid: string[]; valid: string[] }) => {
-        const closest = [...new Set(p.invalid.flatMap((name) => closestAgents(name, p.valid)))];
-        const hint = closest.length > 0 ? `Did you mean ${closest.join(', ')}?\n` : '';
-        return `${hint}Valid agents: ${p.valid.join(', ')}`;
+        const closest = [...new Set(p.invalid.flatMap((name) => closestAgents(name, p.valid)))]
+        const hint = closest.length > 0 ? `Did you mean ${closest.join(', ')}?\n` : ''
+        return `${hint}Valid agents: ${p.valid.join(', ')}`
       },
     },
     SKILLS_OPTION_REQUIRES_VALUE: {
@@ -77,21 +72,16 @@ const baseDiagnostics = defineDiagnostics({
     },
     SKILLS_REMOVE_ALL_WITH_NAMES: {
       why: 'Cannot combine --all with specific skill names.',
-      fix: (p: { example: string }) =>
-        'Use `skills remove --all` to remove every skill, or omit --all to remove only the named skills.' +
-        `\n   Example: skills remove ${p.example} -y`,
+      fix: (p: { example: string }) => 'Use `skills remove --all` to remove every skill, or omit --all to remove only the named skills.' + `\n   Example: skills remove ${p.example} -y`,
     },
     SKILLS_PROMPT_REQUIRES_TTY: {
-      why:
-        'Interactive prompt required but stdin is not a TTY. Nothing was installed. ' +
-        "Use --agent <name> (or --agent '*') and -y to run non-interactively.",
+      why: 'Interactive prompt required but stdin is not a TTY. Nothing was installed. ' + "Use --agent <name> (or --agent '*') and -y to run non-interactively.",
     },
     SKILLS_MISSING_ARGUMENT: {
       why: (p: { name: string }) => `Missing required argument: ${p.name}`,
     },
     SKILLS_MULTIPLE_SOURCES: {
-      why: (p: { received: string[] }) =>
-        `Expected one source, received ${p.received.length}: ${p.received.join(', ')}`,
+      why: (p: { received: string[] }) => `Expected one source, received ${p.received.length}: ${p.received.join(', ')}`,
     },
     SKILLS_UNKNOWN_COMMAND: {
       why: (p: { command: string }) => `Unknown command: ${p.command}`,
@@ -99,59 +89,46 @@ const baseDiagnostics = defineDiagnostics({
     },
     SKILLS_REMOVE_GLOBALLY_TRACKED: {
       why: (p: { skills: string[] }) => `Tracked in the global lock: ${p.skills.join(', ')}`,
-      fix: (p: { skills: string[] }) =>
-        `Remove globally with: skills remove ${p.skills.join(' ')} -g`,
+      fix: (p: { skills: string[] }) => `Remove globally with: skills remove ${p.skills.join(' ')} -g`,
     },
     SKILLS_REMOVE_UNTRACKED_SKIPPED: {
-      why: (p: { skills: string[] }) =>
-        `Skipped ${p.skills.length} untracked skill(s) not recorded in the lock file: ${p.skills.join(', ')}`,
+      why: (p: { skills: string[] }) => `Skipped ${p.skills.length} untracked skill(s) not recorded in the lock file: ${p.skills.join(', ')}`,
       fix: 'Remove them by name, e.g. skills remove <name>',
     },
     SKILLS_REMOVE_UNMANAGED_DIR_KEPT: {
-      why: (p: { path: string }) =>
-        `Kept ${p.path}: it is not an unmodified copy installed by skills`,
+      why: (p: { path: string }) => `Kept ${p.path}: it is not an unmodified copy installed by skills`,
       fix: 'Delete it by hand if you no longer need it',
     },
 
     SKILLS_UNSAFE_SUBPATH: {
-      why: (p: { subpath: string }) =>
-        `Unsafe subpath: "${p.subpath}" contains path traversal segments. ` +
-        `Subpaths must not contain ".." components.`,
+      why: (p: { subpath: string }) => `Unsafe subpath: "${p.subpath}" contains path traversal segments. ` + `Subpaths must not contain ".." components.`,
     },
     SKILLS_SUBPATH_OUTSIDE_REPO: {
-      why: (p: { subpath: string }) =>
-        `Invalid subpath: "${p.subpath}" resolves outside the repository directory. Subpath must not contain ".." segments that escape the base path.`,
+      why: (p: { subpath: string }) => `Invalid subpath: "${p.subpath}" resolves outside the repository directory. Subpath must not contain ".." segments that escape the base path.`,
     },
     SKILLS_NO_MATCHING_SKILLS: {
-      why: (p: { requested: string[] }) =>
-        `No matching skills found for: ${p.requested.join(', ')}`,
+      why: (p: { requested: string[] }) => `No matching skills found for: ${p.requested.join(', ')}`,
       fix: (p: { available: string[] }) => availableSkills(p.available),
     },
     SKILLS_NO_VALID_SKILLS: {
       why: 'No valid skills found. Skills require a SKILL.md with name and description.',
     },
     SKILLS_MULTIPLE_SKILLS_IN_SOURCE: {
-      why: (p: { names: string[] }) =>
-        [
-          'This source contains multiple skills. Specify exactly one skill:',
-          ...p.names.map((name) => `  - ${name}`),
-        ].join('\n'),
+      why: (p: { names: string[] }) => ['This source contains multiple skills. Specify exactly one skill:', ...p.names.map((name) => `  - ${name}`)].join('\n'),
       fix: (p: { source: string; names: string[] }) => {
-        const example = p.names[0] ?? '<skill>';
-        return `Examples:\n  skills use ${p.source}@${example}\n  skills use ${p.source} --skill ${example}`;
+        const example = p.names[0] ?? '<skill>'
+        return `Examples:\n  skills use ${p.source}@${example}\n  skills use ${p.source} --skill ${example}`
       },
     },
     SKILLS_RENAME_MULTIPLE_SKILLS: {
-      why: (p: { count: number }) =>
-        `--rename installs one skill under a new name, but ${p.count} skills were selected.`,
+      why: (p: { count: number }) => `--rename installs one skill under a new name, but ${p.count} skills were selected.`,
       fix: 'Pick one skill with --skill <name> or <source>@<skill>.',
     },
     SKILLS_AMBIGUOUS_SKILL_SELECTOR: {
       why: (p: { selector: string }) => `Skill selector "${p.selector}" matched multiple skills.`,
     },
     SKILLS_CONFLICTING_SKILL_SELECTORS: {
-      why: (p: { fromSource: string; fromOption: string }) =>
-        `Conflicting skill selectors: source selects "${p.fromSource}" but --skill selects "${p.fromOption}". Provide one selector.`,
+      why: (p: { fromSource: string; fromOption: string }) => `Conflicting skill selectors: source selects "${p.fromSource}" but --skill selects "${p.fromOption}". Provide one selector.`,
     },
     SKILLS_LOCAL_PATH_NOT_FOUND: {
       why: (p: { path: string }) => `Local path does not exist: ${p.path}`,
@@ -163,18 +140,14 @@ const baseDiagnostics = defineDiagnostics({
         `Check the URL, or run 'skills add ${p.rootUrl}' to install from the root index.`,
     },
     SKILLS_WELLKNOWN_DIGEST_MISMATCH: {
-      why: (p: { skill: string; expected: string; actual: string }) =>
-        `Digest mismatch for skill '${p.skill}': expected ${p.expected}, received ${p.actual}.`,
+      why: (p: { skill: string; expected: string; actual: string }) => `Digest mismatch for skill '${p.skill}': expected ${p.expected}, received ${p.actual}.`,
     },
     SKILLS_WELLKNOWN_FILE_FETCH_FAILED: {
       why: (p: { skill: string; path: string; status?: number }) =>
-        `Failed to download "${p.path}" for skill "${p.skill}"` +
-        (p.status === undefined ? '.' : ` (HTTP ${p.status}).`) +
-        ' The skill cannot be installed without all listed files.',
+        `Failed to download "${p.path}" for skill "${p.skill}"` + (p.status === undefined ? '.' : ` (HTTP ${p.status}).`) + ' The skill cannot be installed without all listed files.',
     },
     SKILLS_WELLKNOWN_INDEX_RATE_LIMITED: {
-      why: (p: { url: string }) =>
-        `Well-known skills index at ${p.url} was rate limited (HTTP 429).`,
+      why: (p: { url: string }) => `Well-known skills index at ${p.url} was rate limited (HTTP 429).`,
       fix: 'Wait for the rate limit to reset, then retry.',
     },
     SKILLS_WELLKNOWN_INDEX_NOT_FOUND: {
@@ -189,8 +162,7 @@ const baseDiagnostics = defineDiagnostics({
       why: (p: { status: number }) => `Download failed with HTTP ${p.status}`,
     },
     SKILLS_DOWNLOAD_TOO_LARGE: {
-      why: (p: { maxBytes: number }) =>
-        `Download is larger than ${p.maxBytes} bytes. Set SKILLS_DOWNLOAD_MAX_BYTES to override.`,
+      why: (p: { maxBytes: number }) => `Download is larger than ${p.maxBytes} bytes. Set SKILLS_DOWNLOAD_MAX_BYTES to override.`,
     },
     SKILLS_DOWNLOAD_NO_BODY: {
       why: 'Download response has no body',
@@ -202,8 +174,7 @@ const baseDiagnostics = defineDiagnostics({
       why: 'Downloaded URL is not a valid SKILL.md file or supported archive',
     },
     SKILLS_DOWNLOAD_NOT_LOCKED: {
-      why: (p: { url: string; skills: string[] }) =>
-        `Not recording ${p.skills.join(', ')} in the lock file: ${p.url} has a query string or credentials, which may be secret`,
+      why: (p: { url: string; skills: string[] }) => `Not recording ${p.skills.join(', ')} in the lock file: ${p.url} has a query string or credentials, which may be secret`,
       fix: 'To let `skills update` fetch it again, serve it from a URL without them.',
     },
 
@@ -245,8 +216,7 @@ const baseDiagnostics = defineDiagnostics({
       data: (p: { path: string; skills: string[] }) => ({ path: p.path, skills: p.skills }),
     },
     SKILLS_AUDIT_FLAGGED: {
-      why: (p: { skill: string; flagged: string[]; url: string }) =>
-        `Security audits on skills.sh flag ${p.skill}: ${p.flagged.join(', ')}`,
+      why: (p: { skill: string; flagged: string[]; url: string }) => `Security audits on skills.sh flag ${p.skill}: ${p.flagged.join(', ')}`,
       fix: (p: { url: string }) => `Review the findings before an agent uses it: ${p.url}`,
       data: (p: { skill: string; flagged: string[]; url: string }) => ({
         skill: p.skill,
@@ -262,28 +232,22 @@ const baseDiagnostics = defineDiagnostics({
       data: (p: { path: string }) => ({ path: p.path }),
     },
     SKILLS_LOCK_MISSING_SOURCE_URL: {
-      why: (p: { skill: string }) =>
-        `Cannot restore ${p.skill}: skills-lock.json is missing sourceUrl for this generic Git source`,
+      why: (p: { skill: string }) => `Cannot restore ${p.skill}: skills-lock.json is missing sourceUrl for this generic Git source`,
     },
     SKILLS_INVALID_LOCAL_LOCK: {
-      why: (p: { path: string; reason: string }) =>
-        `Invalid ${p.path}: ${p.reason}. Fix or delete the file, then retry.`,
+      why: (p: { path: string; reason: string }) => `Invalid ${p.path}: ${p.reason}. Fix or delete the file, then retry.`,
     },
     SKILLS_INVALID_GLOBAL_LOCK: {
-      why: (p: { path: string; reason: string }) =>
-        `Invalid ${p.path}: ${p.reason}. Fix or delete the file, then retry.`,
+      why: (p: { path: string; reason: string }) => `Invalid ${p.path}: ${p.reason}. Fix or delete the file, then retry.`,
     },
     SKILLS_LOCAL_LOCK_BUSY: {
-      why: (p: { path: string }) =>
-        `Timed out waiting for ${p.path}: another skills process is updating skills-lock.json. If none is running, delete the file, then retry.`,
+      why: (p: { path: string }) => `Timed out waiting for ${p.path}: another skills process is updating skills-lock.json. If none is running, delete the file, then retry.`,
     },
     SKILLS_GLOBAL_LOCK_BUSY: {
-      why: (p: { path: string }) =>
-        `Timed out waiting for ${p.path}: another skills process is updating the global skill lock. If none is running, delete the file, then retry.`,
+      why: (p: { path: string }) => `Timed out waiting for ${p.path}: another skills process is updating the global skill lock. If none is running, delete the file, then retry.`,
     },
     SKILLS_SYMLINK_OUTSIDE_SKILL: {
-      why: (p: { path: string }) =>
-        `Skipping symlink that points outside the skill directory: ${p.path}`,
+      why: (p: { path: string }) => `Skipping symlink that points outside the skill directory: ${p.path}`,
       data: (p: { path: string }) => ({ path: p.path }),
     },
 
@@ -300,32 +264,26 @@ const baseDiagnostics = defineDiagnostics({
       why: 'package.json: "skills" must be an array',
     },
     SKILLS_PACKAGE_SKILLS_INVALID_ENTRY: {
-      why: (p: { declarer: string; entry: string }) =>
-        `${p.declarer}: invalid "skills" entry ${p.entry}`,
+      why: (p: { declarer: string; entry: string }) => `${p.declarer}: invalid "skills" entry ${p.entry}`,
     },
     SKILLS_PACKAGE_SKILLS_NOT_GIT_SOURCE: {
-      why: (p: { declarer: string; source: string }) =>
-        `${p.declarer}: "${p.source}" is not a git source`,
+      why: (p: { declarer: string; source: string }) => `${p.declarer}: "${p.source}" is not a git source`,
     },
     SKILLS_PACKAGE_SKILLS_DUPLICATE_REF: {
-      why: (p: { declarer: string; source: string }) =>
-        `${p.declarer}: "${p.source}" already has a ref; remove "ref"`,
+      why: (p: { declarer: string; source: string }) => `${p.declarer}: "${p.source}" already has a ref; remove "ref"`,
     },
     SKILLS_PACKAGE_SKILLS_REF_NOT_ALLOWED: {
-      why: (p: { declarer: string; source: string }) =>
-        `${p.declarer}: "ref" cannot be used with "${p.source}"`,
+      why: (p: { declarer: string; source: string }) => `${p.declarer}: "ref" cannot be used with "${p.source}"`,
     },
     SKILLS_PACKAGE_SKILLS_UNRESOLVED_NPM: {
-      why: (p: { declarer: string; pkg: string }) =>
-        `${p.declarer}: cannot resolve "npm:${p.pkg}"; is it a dependency?`,
+      why: (p: { declarer: string; pkg: string }) => `${p.declarer}: cannot resolve "npm:${p.pkg}"; is it a dependency?`,
     },
 
     SKILLS_NOTION_CLI_MISSING: {
       why: 'Notion CLI (ntn) is required. Install it from:\nhttps://developers.notion.com/cli/get-started/overview\nThen run `ntn login`.',
     },
     SKILLS_NOTION_API_FAILED: {
-      why: (p: { stderr: string; exitCode: number | null }) =>
-        `ntn api failed${p.stderr ? `: ${p.stderr}` : ` with exit code ${p.exitCode ?? 'unknown'}`}`,
+      why: (p: { stderr: string; exitCode: number | null }) => `ntn api failed${p.stderr ? `: ${p.stderr}` : ` with exit code ${p.exitCode ?? 'unknown'}`}`,
     },
     SKILLS_NOTION_API_TIMEOUT: {
       why: (p: { seconds: number }) => `ntn api timed out after ${p.seconds} seconds`,
@@ -337,12 +295,10 @@ const baseDiagnostics = defineDiagnostics({
       why: (p: { detail: string }) => `Unable to start ntn: ${p.detail}`,
     },
     SKILLS_NOTION_RESPONSE_MISSING_FIELD: {
-      why: (p: { response: 'response' | 'list response'; field: string }) =>
-        `Notion Agent Plugins ${p.response} is missing ${p.field}`,
+      why: (p: { response: 'response' | 'list response'; field: string }) => `Notion Agent Plugins ${p.response} is missing ${p.field}`,
     },
     SKILLS_NOTION_RESPONSE_INVALID_FIELD: {
-      why: (p: { response: 'response' | 'list response'; field: string }) =>
-        `Notion Agent Plugins ${p.response} has an invalid ${p.field}`,
+      why: (p: { response: 'response' | 'list response'; field: string }) => `Notion Agent Plugins ${p.response} has an invalid ${p.field}`,
     },
     SKILLS_NOTION_INVALID_PACK: {
       why: 'Notion Agent Plugins response contains an invalid pack',
@@ -363,16 +319,13 @@ const baseDiagnostics = defineDiagnostics({
       why: 'Notion returned no packs for the authenticated workspace',
     },
     SKILLS_NOTION_NO_MATCHING_PACKS: {
-      why: (p: { requested: string[] }) =>
-        `No matching Notion packs found for: ${p.requested.join(', ')}`,
+      why: (p: { requested: string[] }) => `No matching Notion packs found for: ${p.requested.join(', ')}`,
     },
     SKILLS_NOTION_PACK_CHANGED: {
-      why: (p: { pack: string }) =>
-        `Notion pack ${JSON.stringify(p.pack)} changed while preparing installation`,
+      why: (p: { pack: string }) => `Notion pack ${JSON.stringify(p.pack)} changed while preparing installation`,
     },
     SKILLS_NOTION_PACK_PREPARE_FAILED: {
-      why: (p: { pack: string; detail: string }) =>
-        `Failed to prepare Notion pack ${JSON.stringify(p.pack)}: ${p.detail}`,
+      why: (p: { pack: string; detail: string }) => `Failed to prepare Notion pack ${JSON.stringify(p.pack)}: ${p.detail}`,
     },
     SKILLS_NOTION_PACK_NO_SKILLS: {
       why: 'pack contains no valid skills',
@@ -380,12 +333,10 @@ const baseDiagnostics = defineDiagnostics({
 
     SKILLS_USE_AGENT_UNSUPPORTED: {
       why: (p: { agent: string }) => `Running ${p.agent} is not supported yet.`,
-      fix: (p: { supported: string[] }) =>
-        `Supported agents for skills use --agent: ${p.supported.join(', ')}`,
+      fix: (p: { supported: string[] }) => `Supported agents for skills use --agent: ${p.supported.join(', ')}`,
     },
     SKILLS_USE_AGENT_COMMAND_NOT_FOUND: {
-      why: (p: { agent: string; command: string }) =>
-        `Could not launch ${p.agent}: command not found: ${p.command}`,
+      why: (p: { agent: string; command: string }) => `Could not launch ${p.agent}: command not found: ${p.command}`,
     },
     SKILLS_USE_AGENT_WILDCARD: {
       why: "skills use --agent does not support '*'; specify exactly one agent.",
@@ -409,15 +360,11 @@ const baseDiagnostics = defineDiagnostics({
       why: 'This source was already disposed. Resolve it again with resolveSource().',
     },
     SKILLS_DUPLICATE_SKILL_NAME: {
-      why: (p: { skills: string[] }) =>
-        ['Several folders declare the same skill name:', ...p.skills.map((s) => `  - ${s}`)].join(
-          '\n'
-        ),
+      why: (p: { skills: string[] }) => ['Several folders declare the same skill name:', ...p.skills.map((s) => `  - ${s}`)].join('\n'),
       fix: "Select another skill, or install with duplicates: 'first'.",
     },
     SKILLS_SKILL_CONTAINS_SYMLINKS: {
-      why: (p: { links: string[] }) =>
-        ['Skills contain symlinks:', ...p.links.map((link) => `  - ${link}`)].join('\n'),
+      why: (p: { links: string[] }) => ['Skills contain symlinks:', ...p.links.map((link) => `  - ${link}`)].join('\n'),
       fix: "Remove the symlinks from the source, or install with symlinks: 'follow'.",
     },
     SKILLS_AGENT_NOT_ALLOWED: {
@@ -431,22 +378,20 @@ const baseDiagnostics = defineDiagnostics({
       why: (p: { agent: string }) => `${p.agent} does not support global skill installation`,
     },
     SKILLS_INSTALL_FAILED: {
-      why: (p: { skill: string; agent: string; detail: string }) =>
-        `Failed to install ${p.skill} for ${p.agent}: ${p.detail}`,
+      why: (p: { skill: string; agent: string; detail: string }) => `Failed to install ${p.skill} for ${p.agent}: ${p.detail}`,
     },
     SKILLS_REMOVE_FAILED: {
       why: (p: { skill: string; detail: string }) => `Failed to remove ${p.skill}: ${p.detail}`,
     },
     SKILLS_LOCK_WRITE_FAILED: {
-      why: (p: { detail: string }) =>
-        `Skills were installed but the lock file could not be updated: ${p.detail}`,
+      why: (p: { detail: string }) => `Skills were installed but the lock file could not be updated: ${p.detail}`,
     },
 
     SKILLS_PROVIDER_ALREADY_REGISTERED: {
       why: (p: { id: string }) => `Provider with id "${p.id}" already registered`,
     },
   },
-});
+})
 
 /** Git clone failures. Raised by `git.ts`, matched as a group with `.is()`. */
 export const gitCloneDiagnostics = defineDiagnostics({
@@ -487,7 +432,7 @@ export const gitCloneDiagnostics = defineDiagnostics({
       why: (p: { url: string; detail: string }) => `Failed to clone ${p.url}: ${p.detail}`,
     },
   },
-});
+})
 
 /**
  * A readable archive whose contents are refused, as opposed to one that is not
@@ -506,56 +451,45 @@ export const rejectedArchiveDiagnostics = defineDiagnostics({
     },
     SKILLS_ARCHIVE_TOO_MANY_FILES: {
       why: (p: { count: number; max: number; overrideEnv?: string }) =>
-        `Archive contains too many files (${p.count}). Maximum is ${p.max}.` +
-        (p.overrideEnv ? ` Set ${p.overrideEnv} to override.` : ''),
+        `Archive contains too many files (${p.count}). Maximum is ${p.max}.` + (p.overrideEnv ? ` Set ${p.overrideEnv} to override.` : ''),
     },
     SKILLS_ARCHIVE_TOO_LARGE: {
-      why: (p: { maxBytes: number; overrideEnv?: string }) =>
-        `Archive extracts to more than ${p.maxBytes} bytes.` +
-        (p.overrideEnv ? ` Set ${p.overrideEnv} to override.` : ''),
+      why: (p: { maxBytes: number; overrideEnv?: string }) => `Archive extracts to more than ${p.maxBytes} bytes.` + (p.overrideEnv ? ` Set ${p.overrideEnv} to override.` : ''),
     },
   },
-});
+})
 
-type Catalog = { is: (error: unknown) => boolean };
-type GuardOf<R> = R extends { is: (error: unknown) => error is infer D } ? D : never;
-type CodesOf<R> = R extends unknown ? Omit<R, 'is'> : never;
-type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) extends (
-  i: infer I
-) => void
-  ? I
-  : never;
+type Catalog = { is: (error: unknown) => boolean }
+type GuardOf<R> = R extends { is: (error: unknown) => error is infer D } ? D : never
+type CodesOf<R> = R extends unknown ? Omit<R, 'is'> : never
+type UnionToIntersection<U> = (U extends unknown ? (u: U) => void : never) extends (i: infer I) => void ? I : never
 
 /** One catalog with the codes of all `catalogs`; its `is()` matches any of them. */
 function mergeCatalogs<const R extends readonly Catalog[]>(
   ...catalogs: R
 ): UnionToIntersection<CodesOf<R[number]>> & {
-  is: (error: unknown) => error is GuardOf<R[number]>;
+  is: (error: unknown) => error is GuardOf<R[number]>
 } {
   // non-enumerable, like nostics: `Object.keys(diagnostics)` lists only codes
   return Object.defineProperty(Object.assign({}, ...catalogs), 'is', {
     value: (error: unknown) => catalogs.some((catalog) => catalog.is(error)),
-  });
+  })
 }
 
 /**
  * Every user-facing error and warning the CLI raises, from all catalogs.
  * `diagnostics.is(error)` matches a diagnostic of any of them.
  */
-export const diagnostics = mergeCatalogs(
-  baseDiagnostics,
-  gitCloneDiagnostics,
-  rejectedArchiveDiagnostics
-);
+export const diagnostics = mergeCatalogs(baseDiagnostics, gitCloneDiagnostics, rejectedArchiveDiagnostics)
 
-export type DiagnosticCode = InferDiagnosticCodes<typeof diagnostics>;
+export type DiagnosticCode = InferDiagnosticCodes<typeof diagnostics>
 
-const formatDiagnostic = ansiFormatter(pc);
+const formatDiagnostic = ansiFormatter(pc)
 
 /** Render a caught error for the terminal, with code and fix for diagnostics. */
 export function formatError(error: unknown): string {
-  if (error instanceof Diagnostic) return formatDiagnostic(error);
-  return error instanceof Error ? error.message : String(error);
+  if (error instanceof Diagnostic) return formatDiagnostic(error)
+  return error instanceof Error ? error.message : String(error)
 }
 
 /**
@@ -563,27 +497,24 @@ export function formatError(error: unknown): string {
  * `diagnostics.is(error)` for any code of the catalog.
  */
 export function isDiagnostic(error: unknown, ...codes: DiagnosticCode[]): error is Diagnostic {
-  return diagnostics.is(error) && codes.includes(error.code);
+  return diagnostics.is(error) && codes.includes(error.code)
 }
 
-type WarningHandler = (warning: Diagnostic<unknown>) => void;
+type WarningHandler = (warning: Diagnostic<unknown>) => void
 
-const handlers = new AsyncLocalStorage<WarningHandler>();
+const handlers = new AsyncLocalStorage<WarningHandler>()
 
 /**
  * Report a non-fatal problem. Inside withWarnings() it goes to that handler;
  * otherwise (the CLI) it is printed with console.warn.
  */
 export function warn(warning: Diagnostic<unknown>): void {
-  const handler = handlers.getStore();
-  if (handler) handler(warning);
-  else console.warn(formatError(warning));
+  const handler = handlers.getStore()
+  if (handler) handler(warning)
+  else console.warn(formatError(warning))
 }
 
 /** Run `fn` with warnings routed to `handler` (or dropped) instead of the console. */
-export function withWarnings<T>(
-  handler: WarningHandler | undefined,
-  fn: () => Promise<T>
-): Promise<T> {
-  return handlers.run(handler ?? (() => {}), fn);
+export function withWarnings<T>(handler: WarningHandler | undefined, fn: () => Promise<T>): Promise<T> {
+  return handlers.run(handler ?? (() => {}), fn)
 }

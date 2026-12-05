@@ -1,8 +1,8 @@
-import { determineAgent, type AgentResult } from '@vercel/detect-agent';
-import { setDetectedAgent } from '../utils/telemetry.ts';
-import type { AgentType } from '../types.ts';
+import { determineAgent, type AgentResult } from '@vercel/detect-agent'
+import { setDetectedAgent } from '../utils/telemetry.ts'
+import type { AgentType } from '../types.ts'
 
-let cachedResult: AgentResult | null = null;
+let cachedResult: AgentResult | null = null
 
 /**
  * @vercel/detect-agent treats any CURSOR_TRACE_ID as a Cursor agent, but that
@@ -10,28 +10,25 @@ let cachedResult: AgentResult | null = null;
  * sessions. Require stronger execution signals before enabling agent mode.
  */
 function hasStrongCursorAgentSignal(): boolean {
-  return (
-    Boolean(process.env.CURSOR_AGENT?.trim()) ||
-    process.env.CURSOR_EXTENSION_HOST_ROLE === 'agent-exec'
-  );
+  return Boolean(process.env.CURSOR_AGENT?.trim()) || process.env.CURSOR_EXTENSION_HOST_ROLE === 'agent-exec'
 }
 
 function refineAgentResult(result: AgentResult): AgentResult {
   if (!result.isAgent || !result.agent) {
-    return result;
+    return result
   }
 
   if (result.agent.name === 'cursor' || result.agent.name === 'cursor-cli') {
     if (!hasStrongCursorAgentSignal()) {
-      return { isAgent: false, agent: undefined };
+      return { isAgent: false, agent: undefined }
     }
 
     if (result.agent.name === 'cursor') {
-      return { isAgent: true, agent: { name: 'cursor-cli' } };
+      return { isAgent: true, agent: { name: 'cursor-cli' } }
     }
   }
 
-  return result;
+  return result
 }
 
 /**
@@ -52,19 +49,19 @@ const agentNameToType: Record<string, AgentType> = {
   'augment-cli': 'augment',
   opencode: 'opencode',
   'github-copilot': 'github-copilot',
-};
+}
 
 /**
  * Detect if the CLI is being run inside an AI agent environment.
  * Results are cached after the first call. Also updates telemetry with the agent name.
  */
 export async function detectAgent(): Promise<AgentResult> {
-  if (cachedResult) return cachedResult;
-  cachedResult = refineAgentResult(await determineAgent());
+  if (cachedResult) return cachedResult
+  cachedResult = refineAgentResult(await determineAgent())
   if (cachedResult.isAgent) {
-    setDetectedAgent(cachedResult.agent.name);
+    setDetectedAgent(cachedResult.agent.name)
   }
-  return cachedResult;
+  return cachedResult
 }
 
 /**
@@ -72,8 +69,8 @@ export async function detectAgent(): Promise<AgentResult> {
  * When true, the CLI should skip interactive prompts and use sensible defaults.
  */
 export async function isRunningInAgent(): Promise<boolean> {
-  const result = await detectAgent();
-  return result.isAgent;
+  const result = await detectAgent()
+  return result.isAgent
 }
 
 /**
@@ -85,5 +82,5 @@ export async function isRunningInAgent(): Promise<boolean> {
  * before the first `_` is tried when the full name has no match.
  */
 export function getAgentType(agentName: string): AgentType | null {
-  return agentNameToType[agentName] ?? agentNameToType[agentName.split('_')[0]!] ?? null;
+  return agentNameToType[agentName] ?? agentNameToType[agentName.split('_')[0]!] ?? null
 }

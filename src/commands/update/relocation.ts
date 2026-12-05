@@ -1,20 +1,20 @@
 export interface DiscoveredSkillLocation {
-  name: string;
-  skillPath: string;
+  name: string
+  skillPath: string
 }
 
 export interface SkillLocationResolution {
-  deletedSkills: string[];
-  ambiguousSkills: string[];
-  resolvedPaths: Map<string, string>;
+  deletedSkills: string[]
+  ambiguousSkills: string[]
+  resolvedPaths: Map<string, string>
 }
 
 function normalizeSkillName(name: string): string {
-  return name.toLowerCase().replace(/[\s_]+/g, '-');
+  return name.toLowerCase().replace(/[\s_]+/g, '-')
 }
 
 function normalizeSkillPath(path: string): string {
-  return path.replace(/\\/g, '/').replace(/\/+/g, '/');
+  return path.replace(/\\/g, '/').replace(/\/+/g, '/')
 }
 
 /**
@@ -31,44 +31,44 @@ export function resolveSkillLocations(
   lockSkills: Record<string, { skillPath?: string; skillName?: string }>,
   discovered: DiscoveredSkillLocation[]
 ): SkillLocationResolution {
-  const discoveredPaths = new Set(discovered.map((skill) => normalizeSkillPath(skill.skillPath)));
-  const pathsByName = new Map<string, Set<string>>();
+  const discoveredPaths = new Set(discovered.map((skill) => normalizeSkillPath(skill.skillPath)))
+  const pathsByName = new Map<string, Set<string>>()
 
   for (const skill of discovered) {
-    const key = normalizeSkillName(skill.name);
-    const paths = pathsByName.get(key) ?? new Set<string>();
-    paths.add(normalizeSkillPath(skill.skillPath));
-    pathsByName.set(key, paths);
+    const key = normalizeSkillName(skill.name)
+    const paths = pathsByName.get(key) ?? new Set<string>()
+    paths.add(normalizeSkillPath(skill.skillPath))
+    pathsByName.set(key, paths)
   }
 
-  const deletedSkills: string[] = [];
-  const ambiguousSkills: string[] = [];
-  const resolvedPaths = new Map<string, string>();
+  const deletedSkills: string[] = []
+  const ambiguousSkills: string[] = []
+  const resolvedPaths = new Map<string, string>()
 
   for (const name of lockedSkillNames) {
-    const lockedPath = lockSkills[name]?.skillPath;
-    if (!lockedPath) continue;
+    const lockedPath = lockSkills[name]?.skillPath
+    if (!lockedPath) continue
 
     // A renamed skill is found by the name its source uses.
-    const sourceName = lockSkills[name]?.skillName ?? name;
-    const normalizedLockedPath = normalizeSkillPath(lockedPath);
+    const sourceName = lockSkills[name]?.skillName ?? name
+    const normalizedLockedPath = normalizeSkillPath(lockedPath)
     if (discoveredPaths.has(normalizedLockedPath)) {
-      resolvedPaths.set(name, normalizedLockedPath);
-      continue;
+      resolvedPaths.set(name, normalizedLockedPath)
+      continue
     }
 
-    const candidates = [...(pathsByName.get(normalizeSkillName(sourceName)) ?? [])];
+    const candidates = [...(pathsByName.get(normalizeSkillName(sourceName)) ?? [])]
     if (candidates.length > 1) {
-      ambiguousSkills.push(name);
-      continue;
+      ambiguousSkills.push(name)
+      continue
     }
 
     if (candidates.length === 1) {
-      resolvedPaths.set(name, candidates[0]!);
+      resolvedPaths.set(name, candidates[0]!)
     } else {
-      deletedSkills.push(name);
+      deletedSkills.push(name)
     }
   }
 
-  return { deletedSkills, ambiguousSkills, resolvedPaths };
+  return { deletedSkills, ambiguousSkills, resolvedPaths }
 }

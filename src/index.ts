@@ -6,14 +6,14 @@
  * Never `export *`, and never re-export internal types. See docs/api.md.
  */
 
-export { getSupportedAgents, detectAgents } from './api/agents.ts';
-export { resolveSource } from './api/resolve.ts';
-export { installSkills } from './api/install.ts';
-export { listSkills } from './api/list.ts';
-export { removeSkills } from './api/remove.ts';
-export { searchSkills } from './api/search.ts';
-export { diagnostics, isDiagnostic } from './diagnostics.ts';
-export { version } from './api/version.ts';
+export { getSupportedAgents, detectAgents } from './api/agents.ts'
+export { resolveSource } from './api/resolve.ts'
+export { installSkills } from './api/install.ts'
+export { listSkills } from './api/list.ts'
+export { removeSkills } from './api/remove.ts'
+export { searchSkills } from './api/search.ts'
+export { diagnostics, isDiagnostic } from './diagnostics.ts'
+export { version } from './api/version.ts'
 
 export type {
   AgentInfo,
@@ -48,4 +48,4 @@ export type {
   SourceInfo,
   SourceType,
   WarningHandler,
-} from './api/types.ts';
+} from './api/types.ts'

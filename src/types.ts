@@ -77,61 +77,61 @@ export type AgentType =
   | 'pochi'
   | 'promptscript'
   | 'adal'
-  | 'universal';
+  | 'universal'
 
 export interface Skill {
-  name: string;
-  description: string;
-  path: string;
+  name: string
+  description: string
+  path: string
   /** Raw SKILL.md content for hashing */
-  rawContent?: string;
+  rawContent?: string
   /** Name of the plugin this skill belongs to (if any) */
-  pluginName?: string;
-  metadata?: Record<string, unknown>;
+  pluginName?: string
+  metadata?: Record<string, unknown>
   /**
    * The name the source publishes this skill under, set when it is installed
    * under another name (`add --rename`). `name` is then the installed name.
    */
-  renamedFrom?: string;
+  renamedFrom?: string
 }
 
 export interface AgentConfig {
-  name: string;
-  displayName: string;
-  skillsDir: string;
+  name: string
+  displayName: string
+  skillsDir: string
   /** Global skills directory. Set to undefined if the agent doesn't support global installation. */
-  globalSkillsDir: string | undefined;
+  globalSkillsDir: string | undefined
   /** `cwd` is the project directory for agents detected by project markers. */
-  detectInstalled: (cwd?: string) => Promise<boolean>;
+  detectInstalled: (cwd?: string) => Promise<boolean>
   /** Whether to show this agent in the universal agents list. Defaults to true. */
-  showInUniversalList?: boolean;
+  showInUniversalList?: boolean
   /** Whether to display this universal agent in the interactive locked section. Defaults to true. */
-  showInUniversalPrompt?: boolean;
+  showInUniversalPrompt?: boolean
   /**
    * Whether a universal agent reads the canonical ~/.agents/skills directory for
    * global installs. Defaults to true. Set to false for an agent that uses
    * .agents/skills in a project but reads only its own globalSkillsDir, so global
    * installs link (or copy) into globalSkillsDir like a non-universal agent.
    */
-  globalReadsCanonical?: boolean;
+  globalReadsCanonical?: boolean
   /** Whether automatic project installs may create this agent's missing skills root. */
-  createProjectSkillsDirByDefault?: boolean;
+  createProjectSkillsDirByDefault?: boolean
 }
 
 export interface ParsedSource {
-  type: 'github' | 'gitlab' | 'git' | 'local' | 'well-known' | 'download';
-  url: string;
-  subpath?: string;
-  localPath?: string;
-  ref?: string;
+  type: 'github' | 'gitlab' | 'git' | 'local' | 'well-known' | 'download'
+  url: string
+  subpath?: string
+  localPath?: string
+  ref?: string
   /** Skill name extracted from @skill syntax (e.g., owner/repo@skill-name) */
-  skillFilter?: string;
+  skillFilter?: string
 }
 
 /** The spinner surface commands use; satisfied by clack's spinner and `silentSpinner`. */
 export interface Spinner {
-  start(message?: string): void;
-  stop(message?: string): void;
-  message(message?: string): void;
-  clear(): void;
+  start(message?: string): void
+  stop(message?: string): void
+  message(message?: string): void
+  clear(): void
 }

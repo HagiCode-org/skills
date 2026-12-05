@@ -8,5 +8,5 @@ export function isCI(): boolean {
     process.env.BUILDKITE ||
     process.env.JENKINS_URL ||
     process.env.TEAMCITY_VERSION
-  );
+  )
 }

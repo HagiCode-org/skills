@@ -1,51 +1,47 @@
-import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vitest';
-import { mkdir, mkdtemp, writeFile, rm, symlink } from 'fs/promises';
-import { join } from 'path';
-import { tmpdir } from 'os';
-import { createTestHomeEnvironment } from '../src/utils/test-utils.ts';
+import { describe, it, expect, beforeAll, beforeEach, afterEach, afterAll, vi } from 'vite-plus/test'
+import { mkdir, mkdtemp, writeFile, rm, symlink } from 'fs/promises'
+import { join } from 'path'
+import { tmpdir } from 'os'
+import { createTestHomeEnvironment } from '../src/utils/test-utils.ts'
 
-let listInstalledSkills: typeof import('../src/agents/installer.ts').listInstalledSkills;
-let agentsModule: typeof import('../src/agents/definitions.ts');
+let listInstalledSkills: typeof import('../src/agents/installer.ts').listInstalledSkills
+let agentsModule: typeof import('../src/agents/definitions.ts')
 
 describe('listInstalledSkills', () => {
-  let testDir: string;
-  let testHome: string;
+  let testDir: string
+  let testHome: string
 
   beforeAll(async () => {
-    testHome = await mkdtemp(join(tmpdir(), 'skills-list-installed-home-'));
+    testHome = await mkdtemp(join(tmpdir(), 'skills-list-installed-home-'))
 
     for (const [name, value] of Object.entries(createTestHomeEnvironment(testHome))) {
-      vi.stubEnv(name, value);
+      vi.stubEnv(name, value)
     }
 
-    vi.resetModules();
-    agentsModule = await import('../src/agents/definitions.ts');
-    ({ listInstalledSkills } = await import('../src/agents/installer.ts'));
-  });
+    vi.resetModules()
+    agentsModule = await import('../src/agents/definitions.ts')
+    ;({ listInstalledSkills } = await import('../src/agents/installer.ts'))
+  })
 
   beforeEach(async () => {
-    testDir = join(tmpdir(), `add-skill-test-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-    await mkdir(testDir, { recursive: true });
-  });
+    testDir = join(tmpdir(), `add-skill-test-${Date.now()}-${Math.random().toString(36).slice(2)}`)
+    await mkdir(testDir, { recursive: true })
+  })
 
   afterEach(async () => {
-    vi.restoreAllMocks();
-    await rm(testDir, { recursive: true, force: true });
-  });
+    vi.restoreAllMocks()
+    await rm(testDir, { recursive: true, force: true })
+  })
 
   afterAll(async () => {
-    vi.unstubAllEnvs();
-    await rm(testHome, { recursive: true, force: true });
-  });
+    vi.unstubAllEnvs()
+    await rm(testHome, { recursive: true, force: true })
+  })
 
   // Helper to create a skill directory with SKILL.md
-  async function createSkillDir(
-    basePath: string,
-    skillName: string,
-    skillData: { name: string; description: string }
-  ): Promise<string> {
-    const skillDir = join(basePath, '.agents', 'skills', skillName);
-    await mkdir(skillDir, { recursive: true });
+  async function createSkillDir(basePath: string, skillName: string, skillData: { name: string; description: string }): Promise<string> {
+    const skillDir = join(basePath, '.agents', 'skills', skillName)
+    await mkdir(skillDir, { recursive: true })
     const skillMdContent = `---
 name: ${skillData.name}
 description: ${skillData.description}
@@ -54,104 +50,104 @@ description: ${skillData.description}
 # ${skillData.name}
 
 ${skillData.description}
-`;
-    await writeFile(join(skillDir, 'SKILL.md'), skillMdContent);
-    return skillDir;
+`
+    await writeFile(join(skillDir, 'SKILL.md'), skillMdContent)
+    return skillDir
   }
 
   it('should return empty array for empty directory', async () => {
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toEqual([]);
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toEqual([])
+  })
 
   it('should find single skill in project directory', async () => {
     await createSkillDir(testDir, 'test-skill', {
       name: 'test-skill',
       description: 'A test skill',
-    });
+    })
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.name).toBe('test-skill');
-    expect(skills[0]!.description).toBe('A test skill');
-    expect(skills[0]!.scope).toBe('project');
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.name).toBe('test-skill')
+    expect(skills[0]!.description).toBe('A test skill')
+    expect(skills[0]!.scope).toBe('project')
+  })
 
   it('should find multiple skills', async () => {
     await createSkillDir(testDir, 'skill-1', {
       name: 'skill-1',
       description: 'First skill',
-    });
+    })
     await createSkillDir(testDir, 'skill-2', {
       name: 'skill-2',
       description: 'Second skill',
-    });
+    })
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toHaveLength(2);
-    const skillNames = skills.map((s) => s.name).sort();
-    expect(skillNames).toEqual(['skill-1', 'skill-2']);
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toHaveLength(2)
+    const skillNames = skills.map((s) => s.name).sort()
+    expect(skillNames).toEqual(['skill-1', 'skill-2'])
+  })
 
   it('should ignore directories without SKILL.md', async () => {
     await createSkillDir(testDir, 'valid-skill', {
       name: 'valid-skill',
       description: 'Valid skill',
-    });
+    })
 
     // Create a directory without SKILL.md
-    const invalidDir = join(testDir, '.agents', 'skills', 'invalid-skill');
-    await mkdir(invalidDir, { recursive: true });
-    await writeFile(join(invalidDir, 'other-file.txt'), 'content');
+    const invalidDir = join(testDir, '.agents', 'skills', 'invalid-skill')
+    await mkdir(invalidDir, { recursive: true })
+    await writeFile(join(invalidDir, 'other-file.txt'), 'content')
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.name).toBe('valid-skill');
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.name).toBe('valid-skill')
+  })
 
   it('should handle invalid SKILL.md gracefully', async () => {
     await createSkillDir(testDir, 'valid-skill', {
       name: 'valid-skill',
       description: 'Valid skill',
-    });
+    })
 
     // Create a directory with invalid SKILL.md (missing name/description)
-    const invalidDir = join(testDir, '.agents', 'skills', 'invalid-skill');
-    await mkdir(invalidDir, { recursive: true });
-    await writeFile(join(invalidDir, 'SKILL.md'), '# Invalid\nNo frontmatter');
+    const invalidDir = join(testDir, '.agents', 'skills', 'invalid-skill')
+    await mkdir(invalidDir, { recursive: true })
+    await writeFile(join(invalidDir, 'SKILL.md'), '# Invalid\nNo frontmatter')
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.name).toBe('valid-skill');
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.name).toBe('valid-skill')
+  })
 
   it('should filter by scope - project only', async () => {
     await createSkillDir(testDir, 'project-skill', {
       name: 'project-skill',
       description: 'Project skill',
-    });
+    })
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.scope).toBe('project');
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.scope).toBe('project')
+  })
 
   it('should handle global scope option', async () => {
-    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue([]);
+    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue([])
 
     const skills = await listInstalledSkills({
       global: true,
       cwd: testDir,
-    });
+    })
 
-    expect(skills).toEqual([]);
-  });
+    expect(skills).toEqual([])
+  })
 
   it('attributes global canonical skills to universal agents with native global dirs', async () => {
-    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue(['opencode']);
+    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue(['opencode'])
 
-    const skillDir = join(testHome, '.agents', 'skills', 'opencode-global-attribution-test');
-    await mkdir(skillDir, { recursive: true });
+    const skillDir = join(testHome, '.agents', 'skills', 'opencode-global-attribution-test')
+    await mkdir(skillDir, { recursive: true })
     await writeFile(
       join(skillDir, 'SKILL.md'),
       `---
@@ -161,95 +157,86 @@ description: Test OpenCode global attribution
 
 # opencode-global-attribution-test
 `
-    );
+    )
 
     try {
       const skills = await listInstalledSkills({
         global: true,
         agentFilter: ['opencode'],
-      });
+      })
 
-      const skill = skills.find((s) => s.name === 'opencode-global-attribution-test');
-      expect(skill).toBeDefined();
-      expect(skill!.agents).toContain('opencode');
+      const skill = skills.find((s) => s.name === 'opencode-global-attribution-test')
+      expect(skill).toBeDefined()
+      expect(skill!.agents).toContain('opencode')
     } finally {
-      await rm(skillDir, { recursive: true, force: true });
+      await rm(skillDir, { recursive: true, force: true })
     }
-  });
+  })
 
   it('should apply agent filter', async () => {
     await createSkillDir(testDir, 'test-skill', {
       name: 'test-skill',
       description: 'Test skill',
-    });
+    })
 
     // Filter by a specific agent (skill should still be returned)
     const skills = await listInstalledSkills({
       global: false,
       cwd: testDir,
       agentFilter: ['cursor'] as any,
-    });
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.name).toBe('test-skill');
-  });
+    })
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.name).toBe('test-skill')
+  })
 
-  it.each([false, true])(
-    'respects agent filters for undetected agent directories (global=%s)',
-    async (global) => {
-      vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue([]);
-      const created: string[] = [];
-      try {
-        for (const agentType of ['claude-code', 'augment'] as const) {
-          const agent = agentsModule.agents[agentType];
-          const base = global ? agent.globalSkillsDir! : join(testDir, agent.skillsDir);
-          const dir = join(base, `${agentType}-filter-test`);
-          await mkdir(dir, { recursive: true });
-          created.push(dir);
-          await writeFile(
-            join(dir, 'SKILL.md'),
-            `---\nname: ${agentType}-filter-test\ndescription: Agent filter regression\n---\n`
-          );
-        }
-        const filtered = await listInstalledSkills({
-          global,
-          cwd: testDir,
-          agentFilter: ['claude-code'],
-        });
-        expect(filtered.map((skill) => skill.name)).toEqual(['claude-code-filter-test']);
-        expect(filtered[0]!.agents).toEqual(['claude-code']);
-        const all = await listInstalledSkills({ global, cwd: testDir });
-        expect(all.map((skill) => skill.name).sort()).toEqual([
-          'augment-filter-test',
-          'claude-code-filter-test',
-        ]);
-      } finally {
-        for (const dir of created) await rm(dir, { recursive: true, force: true });
+  it.each([false, true])('respects agent filters for undetected agent directories (global=%s)', async (global) => {
+    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue([])
+    const created: string[] = []
+    try {
+      for (const agentType of ['claude-code', 'augment'] as const) {
+        const agent = agentsModule.agents[agentType]
+        const base = global ? agent.globalSkillsDir! : join(testDir, agent.skillsDir)
+        const dir = join(base, `${agentType}-filter-test`)
+        await mkdir(dir, { recursive: true })
+        created.push(dir)
+        await writeFile(join(dir, 'SKILL.md'), `---\nname: ${agentType}-filter-test\ndescription: Agent filter regression\n---\n`)
       }
+      const filtered = await listInstalledSkills({
+        global,
+        cwd: testDir,
+        agentFilter: ['claude-code'],
+      })
+      expect(filtered.map((skill) => skill.name)).toEqual(['claude-code-filter-test'])
+      expect(filtered[0]!.agents).toEqual(['claude-code'])
+      const all = await listInstalledSkills({ global, cwd: testDir })
+      expect(all.map((skill) => skill.name).sort()).toEqual(['augment-filter-test', 'claude-code-filter-test'])
+    } finally {
+      for (const dir of created) await rm(dir, { recursive: true, force: true })
     }
-  );
+  })
 
   // Issue #225 part 1: Only installed agents should be attributed
   it('should only attribute skills to installed agents (issue #225)', async () => {
     // Mock: only Amp is installed (not Kimi, even though they share .agents/skills)
-    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue(['amp']);
+    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue(['amp'])
 
     await createSkillDir(testDir, 'test-skill', {
       name: 'test-skill',
       description: 'Test skill',
-    });
+    })
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
 
-    expect(skills).toHaveLength(1);
+    expect(skills).toHaveLength(1)
     // Should only show amp, not kimi-code-cli
-    expect(skills[0]!.agents).toContain('amp');
-    expect(skills[0]!.agents).not.toContain('kimi-code-cli');
-  });
+    expect(skills[0]!.agents).toContain('amp')
+    expect(skills[0]!.agents).not.toContain('kimi-code-cli')
+  })
 
   // Directory symlinks pointing at a real skill dir should be discovered.
   it('should find skill when the skill directory is a symlink', async () => {
-    const realSkillDir = join(testDir, 'shared', 'linked-skill');
-    await mkdir(realSkillDir, { recursive: true });
+    const realSkillDir = join(testDir, 'shared', 'linked-skill')
+    await mkdir(realSkillDir, { recursive: true })
     await writeFile(
       join(realSkillDir, 'SKILL.md'),
       `---
@@ -259,45 +246,45 @@ description: Skill reached through a directory symlink
 
 # linked-skill
 `
-    );
+    )
 
-    const agentSkillsDir = join(testDir, '.agents', 'skills');
-    await mkdir(agentSkillsDir, { recursive: true });
-    await symlink(realSkillDir, join(agentSkillsDir, 'linked-skill'), 'dir');
+    const agentSkillsDir = join(testDir, '.agents', 'skills')
+    await mkdir(agentSkillsDir, { recursive: true })
+    await symlink(realSkillDir, join(agentSkillsDir, 'linked-skill'), 'dir')
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.name).toBe('linked-skill');
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.name).toBe('linked-skill')
+  })
 
   it('should ignore dangling symlinks without a reachable SKILL.md', async () => {
-    const agentSkillsDir = join(testDir, '.agents', 'skills');
-    await mkdir(agentSkillsDir, { recursive: true });
-    await symlink(join(testDir, 'does-not-exist'), join(agentSkillsDir, 'broken'), 'dir');
+    const agentSkillsDir = join(testDir, '.agents', 'skills')
+    await mkdir(agentSkillsDir, { recursive: true })
+    await symlink(join(testDir, 'does-not-exist'), join(agentSkillsDir, 'broken'), 'dir')
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toEqual([]);
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toEqual([])
+  })
 
   it('should ignore symlinks that point to a regular file', async () => {
-    const filePath = join(testDir, 'not-a-skill.md');
-    await writeFile(filePath, '# not a skill');
+    const filePath = join(testDir, 'not-a-skill.md')
+    await writeFile(filePath, '# not a skill')
 
-    const agentSkillsDir = join(testDir, '.agents', 'skills');
-    await mkdir(agentSkillsDir, { recursive: true });
-    await symlink(filePath, join(agentSkillsDir, 'file-link'));
+    const agentSkillsDir = join(testDir, '.agents', 'skills')
+    await mkdir(agentSkillsDir, { recursive: true })
+    await symlink(filePath, join(agentSkillsDir, 'file-link'))
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
-    expect(skills).toEqual([]);
-  });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
+    expect(skills).toEqual([])
+  })
 
   // Issue #225 part 2: Skills in agent-specific directories should be found
   it('should find skills in agent-specific directories (issue #225)', async () => {
-    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue(['cursor']);
+    vi.spyOn(agentsModule, 'detectInstalledAgents').mockResolvedValue(['cursor'])
 
     // Cursor now uses .agents/skills (universal directory)
-    const cursorSkillDir = join(testDir, '.agents', 'skills', 'cursor-skill');
-    await mkdir(cursorSkillDir, { recursive: true });
+    const cursorSkillDir = join(testDir, '.agents', 'skills', 'cursor-skill')
+    await mkdir(cursorSkillDir, { recursive: true })
     await writeFile(
       join(cursorSkillDir, 'SKILL.md'),
       `---
@@ -307,12 +294,12 @@ description: A skill in cursor directory
 
 # cursor-skill
 `
-    );
+    )
 
-    const skills = await listInstalledSkills({ global: false, cwd: testDir });
+    const skills = await listInstalledSkills({ global: false, cwd: testDir })
 
-    expect(skills).toHaveLength(1);
-    expect(skills[0]!.name).toBe('cursor-skill');
-    expect(skills[0]!.agents).toContain('cursor');
-  });
-});
+    expect(skills).toHaveLength(1)
+    expect(skills[0]!.name).toBe('cursor-skill')
+    expect(skills[0]!.agents).toContain('cursor')
+  })
+})

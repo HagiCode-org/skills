@@ -1,7 +1,7 @@
-import { lstat, realpath } from 'fs/promises';
-import { dirname, join, resolve } from 'path';
+import { lstat, realpath } from 'fs/promises'
+import { dirname, join, resolve } from 'path'
 
-const cloneRoots = new Set<string>();
+const cloneRoots = new Set<string>()
 
 /**
  * Record a directory created by `cloneRepo()` as a trusted clone root for the
@@ -9,31 +9,31 @@ const cloneRoots = new Set<string>();
  * forge clone provenance by shipping a marker file.
  */
 export async function markClone(dir: string): Promise<void> {
-  const real = await realpath(dir).catch(() => null);
-  if (real) cloneRoots.add(real);
+  const real = await realpath(dir).catch(() => null)
+  if (real) cloneRoots.add(real)
 }
 
 export async function unmarkClone(dir: string): Promise<void> {
-  cloneRoots.delete(await realpath(dir).catch(() => resolve(dir)));
+  cloneRoots.delete(await realpath(dir).catch(() => resolve(dir)))
 }
 
 export async function findCloneRoot(path: string): Promise<string | null> {
   if (cloneRoots.size === 0) {
-    return null;
+    return null
   }
-  let dir = await realpath(path);
+  let dir = await realpath(path)
   while (true) {
     if (cloneRoots.has(dir)) {
-      return dir;
+      return dir
     }
-    const gitEntry = await lstat(join(dir, '.git')).catch(() => null);
+    const gitEntry = await lstat(join(dir, '.git')).catch(() => null)
     if (gitEntry?.isDirectory()) {
-      return null;
+      return null
     }
-    const parent = dirname(dir);
+    const parent = dirname(dir)
     if (parent === dir) {
-      return null;
+      return null
     }
-    dir = parent;
+    dir = parent
   }
 }

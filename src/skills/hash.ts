@@ -1,7 +1,7 @@
-import { readdir, readFile, realpath, stat } from 'fs/promises';
-import { join, relative, sep } from 'path';
-import { createHash } from 'crypto';
-import { findCloneRoot } from '../sources/clone-marker.ts';
+import { readdir, readFile, realpath, stat } from 'fs/promises'
+import { join, relative, sep } from 'path'
+import { createHash } from 'crypto'
+import { findCloneRoot } from '../sources/clone-marker.ts'
 
 /**
  * The content hash recorded as `computedHash` in skills-lock.json (v2).
@@ -9,26 +9,26 @@ import { findCloneRoot } from '../sources/clone-marker.ts';
  * it only with a lock version bump.
  */
 
-const EXCLUDE_FILES = new Set(['metadata.json']);
-const EXCLUDE_DIRS = new Set(['.git', '__pycache__', '__pypackages__']);
+const EXCLUDE_FILES = new Set(['metadata.json'])
+const EXCLUDE_DIRS = new Set(['.git', '__pycache__', '__pypackages__'])
 
 /** Whether the installer leaves out an entry named `name`. */
 export function isExcluded(name: string, isDirectory: boolean = false): boolean {
-  if (EXCLUDE_FILES.has(name)) return true;
-  if (isDirectory && EXCLUDE_DIRS.has(name)) return true;
-  return false;
+  if (EXCLUDE_FILES.has(name)) return true
+  if (isDirectory && EXCLUDE_DIRS.has(name)) return true
+  return false
 }
 
 /** isExcluded() for a file path relative to the skill folder. */
 export function isExcludedPath(relativePath: string): boolean {
-  const parts = relativePath.split(/[\\/]/).filter(Boolean);
-  return parts.some((part, index) => isExcluded(part, index < parts.length - 1));
+  const parts = relativePath.split(/[\\/]/).filter(Boolean)
+  return parts.some((part, index) => isExcluded(part, index < parts.length - 1))
 }
 
 export interface HashedFile {
   /** Path relative to the skill folder, `/`-separated. */
-  path: string;
-  content: Buffer | string;
+  path: string
+  content: Buffer | string
 }
 
 /**
@@ -38,27 +38,25 @@ export interface HashedFile {
 export function hashSkillFiles(files: HashedFile[]): string {
   const entries = files.map((file) => ({
     path: Buffer.from(file.path.split('\\').join('/'), 'utf-8'),
-    content: normalizeLineEndings(
-      typeof file.content === 'string' ? Buffer.from(file.content, 'utf-8') : file.content
-    ),
-  }));
-  entries.sort((a, b) => Buffer.compare(a.path, b.path));
+    content: normalizeLineEndings(typeof file.content === 'string' ? Buffer.from(file.content, 'utf-8') : file.content),
+  }))
+  entries.sort((a, b) => Buffer.compare(a.path, b.path))
 
-  const hash = createHash('sha256');
+  const hash = createHash('sha256')
   for (const { path, content } of entries) {
-    hash.update(path);
-    hash.update('\0');
-    hash.update(String(content.length));
-    hash.update('\0');
-    hash.update(content);
+    hash.update(path)
+    hash.update('\0')
+    hash.update(String(content.length))
+    hash.update('\0')
+    hash.update(content)
   }
-  return hash.digest('hex');
+  return hash.digest('hex')
 }
 
 /** A file is text when it has no NUL byte; text files get CRLF replaced by LF. */
 function normalizeLineEndings(content: Buffer): Buffer {
-  if (content.includes(0) || !content.includes('\r\n')) return content;
-  return Buffer.from(content.toString('latin1').replaceAll('\r\n', '\n'), 'latin1');
+  if (content.includes(0) || !content.includes('\r\n')) return content
+  return Buffer.from(content.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')
 }
 
 /**
@@ -68,56 +66,50 @@ function normalizeLineEndings(content: Buffer): Buffer {
  * left out.
  */
 export async function computeSkillFolderHash(skillDir: string): Promise<string> {
-  return hashSkillFiles(await collectSkillFolderFiles(skillDir));
+  return hashSkillFiles(await collectSkillFolderFiles(skillDir))
 }
 
 /** The files computeSkillFolderHash() hashes for the skill folder at `skillDir`. */
 export async function collectSkillFolderFiles(skillDir: string): Promise<HashedFile[]> {
-  const root = await linkRoot(skillDir);
-  const files: HashedFile[] = [];
-  await collectFiles(skillDir, '', root, new Set(), files);
-  return files;
+  const root = await linkRoot(skillDir)
+  const files: HashedFile[] = []
+  await collectFiles(skillDir, '', root, new Set(), files)
+  return files
 }
 
-async function collectFiles(
-  dir: string,
-  prefix: string,
-  root: string,
-  ancestors: ReadonlySet<string>,
-  results: HashedFile[]
-): Promise<void> {
-  const realDir = await realpath(dir);
-  if (ancestors.has(realDir)) return;
-  const branch = new Set(ancestors).add(realDir);
+async function collectFiles(dir: string, prefix: string, root: string, ancestors: ReadonlySet<string>, results: HashedFile[]): Promise<void> {
+  const realDir = await realpath(dir)
+  if (ancestors.has(realDir)) return
+  const branch = new Set(ancestors).add(realDir)
 
-  const entries = await readdir(dir, { withFileTypes: true });
+  const entries = await readdir(dir, { withFileTypes: true })
   await Promise.all(
     entries.map(async (entry) => {
-      if (isExcluded(entry.name, entry.isDirectory())) return;
-      const fullPath = join(dir, entry.name);
-      const path = prefix + entry.name;
-      let isDirectory = entry.isDirectory();
+      if (isExcluded(entry.name, entry.isDirectory())) return
+      const fullPath = join(dir, entry.name)
+      const path = prefix + entry.name
+      let isDirectory = entry.isDirectory()
       if (entry.isSymbolicLink()) {
-        const target = await realpath(fullPath).catch(() => null);
+        const target = await realpath(fullPath).catch(() => null)
         if (!target || !isAllowedLinkTarget(root, target)) {
-          return;
+          return
         }
-        isDirectory = (await stat(target)).isDirectory();
-        if (isDirectory && isExcluded(entry.name, true)) return;
+        isDirectory = (await stat(target)).isDirectory()
+        if (isDirectory && isExcluded(entry.name, true)) return
       } else if (!isDirectory && !entry.isFile()) {
-        return;
+        return
       }
       if (isDirectory) {
-        await collectFiles(fullPath, `${path}/`, root, branch, results);
+        await collectFiles(fullPath, `${path}/`, root, branch, results)
       } else {
-        results.push({ path, content: await readFile(fullPath) });
+        results.push({ path, content: await readFile(fullPath) })
       }
     })
-  );
+  )
 }
 
 export async function linkRoot(skillDir: string): Promise<string> {
-  return (await findCloneRoot(skillDir)) ?? (await realpath(skillDir));
+  return (await findCloneRoot(skillDir)) ?? (await realpath(skillDir))
 }
 
 /**
@@ -128,9 +120,9 @@ export async function linkRoot(skillDir: string): Promise<string> {
  */
 export function isAllowedLinkTarget(root: string, target: string): boolean {
   if (target !== root && !target.startsWith(root + sep)) {
-    return false;
+    return false
   }
   return !relative(root, target)
     .split(sep)
-    .some((part) => part.toLowerCase() === '.git');
+    .some((part) => part.toLowerCase() === '.git')
 }

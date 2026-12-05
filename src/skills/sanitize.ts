@@ -16,24 +16,24 @@
  */
 
 // CSI sequences: ESC[ followed by parameter bytes (0x30-0x3F), intermediate bytes (0x20-0x2F), and a final byte (0x40-0x7E)
-const CSI_RE = /\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]/g;
+const CSI_RE = /\x1b\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]/g
 
 // OSC sequences: ESC] ... terminated by BEL (\x07) or ST (ESC\)
-const OSC_RE = /\x1b\][\s\S]*?(?:\x07|\x1b\\)/g;
+const OSC_RE = /\x1b\][\s\S]*?(?:\x07|\x1b\\)/g
 
 // DCS, PM, APC sequences: ESC P|^|_ ... terminated by ST (ESC\)
-const DCS_PM_APC_RE = /\x1b[P^_][\s\S]*?(?:\x1b\\)/g;
+const DCS_PM_APC_RE = /\x1b[P^_][\s\S]*?(?:\x1b\\)/g
 
 // Simple two-byte escape sequences: ESC followed by a single char in 0x20-0x7E range
 // Includes ESC 7 (DECSC), ESC 8 (DECRC), ESC c (RIS), ESC M (RI), etc.
-const SIMPLE_ESC_RE = /\x1b[\x20-\x7e]/g;
+const SIMPLE_ESC_RE = /\x1b[\x20-\x7e]/g
 
 // C1 control codes (0x80-0x9F) — used as 8-bit equivalents of ESC sequences
-const C1_RE = /[\x80-\x9f]/g;
+const C1_RE = /[\x80-\x9f]/g
 
 // Raw control characters except tab (\x09) and newline (\x0a)
 // Includes BEL (\x07), BS (\x08), CR (\x0d), leftover ESC (\x1b), and others
-const CONTROL_RE = /[\x00-\x08\x0b-\x1f\x7f]/g;
+const CONTROL_RE = /[\x00-\x08\x0b-\x1f\x7f]/g
 
 /**
  * Strip all terminal escape sequences and dangerous control characters
@@ -48,7 +48,7 @@ export function stripTerminalEscapes(str: string): string {
     .replace(CSI_RE, '') // CSI sequences
     .replace(SIMPLE_ESC_RE, '') // Simple ESC+char
     .replace(C1_RE, '') // C1 control codes
-    .replace(CONTROL_RE, ''); // Raw control chars (keep \t \n)
+    .replace(CONTROL_RE, '') // Raw control chars (keep \t \n)
 }
 
 /**
@@ -61,7 +61,7 @@ export function stripTerminalEscapes(str: string): string {
 export function sanitizeMetadata(str: string): string {
   return stripTerminalEscapes(str)
     .replace(/[\r\n]+/g, ' ')
-    .trim();
+    .trim()
 }
 
 /**
@@ -81,8 +81,8 @@ export function sanitizeName(name: string): string {
     // ensure clean directory names. The pattern matches:
     // - ^[.\-]+ : one or more dots or hyphens at the start
     // - [.\-]+$ : one or more dots or hyphens at the end
-    .replace(/^[.\-]+|[.\-]+$/g, '');
+    .replace(/^[.\-]+|[.\-]+$/g, '')
 
   // Limit to 255 chars (common filesystem limit), fallback to 'unnamed-skill' if empty
-  return sanitized.substring(0, 255) || 'unnamed-skill';
+  return sanitized.substring(0, 255) || 'unnamed-skill'
 }

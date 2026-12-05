@@ -1,32 +1,32 @@
-import { existsSync } from 'fs';
-import { posix, relative, sep } from 'path';
-import { fetchSource, releaseSource, type FetchedSource } from '../commands/add/pipeline.ts';
-import { diagnostics, withWarnings } from '../diagnostics.ts';
-import { getHeadCommit } from '../sources/git.ts';
-import { getSkillDisplayName } from '../skills/discovery.ts';
-import { lookupGitHubRepo, parseSource, withCanonicalGitHubRepo } from '../sources/parser.ts';
-import type { ParsedSource, Skill } from '../types.ts';
-import { resolveConfig, type ResolvedConfig } from './config.ts';
-import type { ResolveOptions, SkillInfo, SkillSource, SourceInfo } from './types.ts';
+import { existsSync } from 'fs'
+import { posix, relative, sep } from 'path'
+import { fetchSource, releaseSource, type FetchedSource } from '../commands/add/pipeline.ts'
+import { diagnostics, withWarnings } from '../diagnostics.ts'
+import { getHeadCommit } from '../sources/git.ts'
+import { getSkillDisplayName } from '../skills/discovery.ts'
+import { lookupGitHubRepo, parseSource, withCanonicalGitHubRepo } from '../sources/parser.ts'
+import type { ParsedSource, Skill } from '../types.ts'
+import { resolveConfig, type ResolvedConfig } from './config.ts'
+import type { ResolveOptions, SkillInfo, SkillSource, SourceInfo } from './types.ts'
 
 interface SourceState {
-  fetched: FetchedSource;
-  disposed: boolean;
+  fetched: FetchedSource
+  disposed: boolean
 }
 
-const GIT_SOURCE_TYPES: ReadonlySet<ParsedSource['type']> = new Set(['github', 'gitlab', 'git']);
+const GIT_SOURCE_TYPES: ReadonlySet<ParsedSource['type']> = new Set(['github', 'gitlab', 'git'])
 
 /** Internal state of each SkillSource, kept off the public object. */
-const sourceStates = new WeakMap<SkillSource, SourceState>();
+const sourceStates = new WeakMap<SkillSource, SourceState>()
 
 function parseSourceInput(input: string, cwd: string): ParsedSource {
   if (typeof input !== 'string' || input.trim() === '') {
     throw diagnostics.SKILLS_INVALID_OPTION_VALUE({
       option: 'source',
       expected: 'a non-empty string',
-    });
+    })
   }
-  return parseSource(input, { cwd });
+  return parseSource(input, { cwd })
 }
 
 function toSourceInfo(input: string, parsed: ParsedSource, commit?: string): SourceInfo {
@@ -37,7 +37,7 @@ function toSourceInfo(input: string, parsed: ParsedSource, commit?: string): Sou
     ...(parsed.ref && { ref: parsed.ref }),
     ...(commit && { commit }),
     ...(parsed.subpath && { subpath: parsed.subpath }),
-  });
+  })
 }
 
 /**
@@ -45,32 +45,23 @@ function toSourceInfo(input: string, parsed: ParsedSource, commit?: string): Sou
  * discover its skills without installing anything. Call `dispose()` on the
  * result, or pass it to `installSkills`, which keeps it usable.
  */
-export async function resolveSource(
-  source: string,
-  options: ResolveOptions = {}
-): Promise<SkillSource> {
-  const config = resolveConfig(options);
-  return withWarnings(options.onWarning, () => openSource(source, config, [], options));
+export async function resolveSource(source: string, options: ResolveOptions = {}): Promise<SkillSource> {
+  const config = resolveConfig(options)
+  return withWarnings(options.onWarning, () => openSource(source, config, [], options))
 }
 
 /** Fetch `input` and wrap it in a SkillSource; `requested` names guide discovery. */
-export async function openSource(
-  input: string,
-  config: ResolvedConfig,
-  requested: readonly string[],
-  options: Pick<ResolveOptions, 'signal' | 'onProgress' | 'ref'>
-): Promise<SkillSource> {
-  const parsed = withRef(parseSourceInput(input, config.cwd), options.ref);
-  options.signal?.throwIfAborted();
+export async function openSource(input: string, config: ResolvedConfig, requested: readonly string[], options: Pick<ResolveOptions, 'signal' | 'onProgress' | 'ref'>): Promise<SkillSource> {
+  const parsed = withRef(parseSourceInput(input, config.cwd), options.ref)
+  options.signal?.throwIfAborted()
 
   if (parsed.type === 'local' && !existsSync(parsed.localPath!)) {
-    throw diagnostics.SKILLS_LOCAL_PATH_NOT_FOUND({ path: parsed.localPath! });
+    throw diagnostics.SKILLS_LOCAL_PATH_NOT_FOUND({ path: parsed.localPath! })
   }
 
-  const skills =
-    requested.length > 0 ? [...requested] : parsed.skillFilter ? [parsed.skillFilter] : [];
-  options.onProgress?.({ type: 'resolve:start', source: input });
-  const repoInfo = lookupGitHubRepo(parsed);
+  const skills = requested.length > 0 ? [...requested] : parsed.skillFilter ? [parsed.skillFilter] : []
+  options.onProgress?.({ type: 'resolve:start', source: input })
+  const repoInfo = lookupGitHubRepo(parsed)
   const fetched = await fetchSource({
     parsed,
     skills,
@@ -78,44 +69,44 @@ export async function openSource(
     includeInternal: config.includeInternal || skills.length > 0,
     // Kept so duplicates can be reported; only the first of each name is installed.
     includeDuplicateNames: true,
-  });
-  if (!fetched.resolved) throw fetchError(input, fetched);
+  })
+  if (!fetched.resolved) throw fetchError(input, fetched)
   // Report a renamed GitHub repo under its current name.
-  fetched.parsed = withCanonicalGitHubRepo(parsed, (await repoInfo)?.fullName);
+  fetched.parsed = withCanonicalGitHubRepo(parsed, (await repoInfo)?.fullName)
 
-  const handle = await createSkillSource(input, fetched);
+  const handle = await createSkillSource(input, fetched)
   if (options.signal?.aborted) {
-    await handle.dispose();
-    options.signal?.throwIfAborted();
+    await handle.dispose()
+    options.signal?.throwIfAborted()
   }
   if (handle.skills.length === 0) {
-    await handle.dispose();
-    throw diagnostics.SKILLS_NO_VALID_SKILLS();
+    await handle.dispose()
+    throw diagnostics.SKILLS_NO_VALID_SKILLS()
   }
   options.onProgress?.({
     type: 'resolve:done',
     source: handle.source,
     skills: handle.skills.length,
-  });
-  return handle;
+  })
+  return handle
 }
 
 /** Apply a `ref` option, which only git sources accept. */
 function withRef(parsed: ParsedSource, ref: string | undefined): ParsedSource {
-  if (ref === undefined) return parsed;
+  if (ref === undefined) return parsed
   if (typeof ref !== 'string' || ref.trim() === '') {
     throw diagnostics.SKILLS_INVALID_OPTION_VALUE({
       option: 'ref',
       expected: 'a non-empty string',
-    });
+    })
   }
   if (!GIT_SOURCE_TYPES.has(parsed.type)) {
     throw diagnostics.SKILLS_INVALID_OPTION_VALUE({
       option: 'ref',
       expected: 'used only with git sources',
-    });
+    })
   }
-  return { ...parsed, ref };
+  return { ...parsed, ref }
 }
 
 /**
@@ -123,20 +114,20 @@ function withRef(parsed: ParsedSource, ref: string | undefined): ParsedSource {
  * archive, well-known), or SKILLS_SOURCE_FETCH_FAILED wrapping anything else.
  */
 function fetchError(input: string, fetched: FetchedSource): Error {
-  const { cause } = fetched;
-  if (diagnostics.is(cause)) return cause;
+  const { cause } = fetched
+  if (diagnostics.is(cause)) return cause
   return diagnostics.SKILLS_SOURCE_FETCH_FAILED({
     source: input,
     detail: fetched.error ?? 'unknown error',
     cause,
-  });
+  })
 }
 
 async function createSkillSource(input: string, raw: FetchedSource): Promise<SkillSource> {
-  const { fetched, duplicates } = dedupeSkills(raw);
+  const { fetched, duplicates } = dedupeSkills(raw)
   const skills: SkillInfo[] = fetched.resolved!.skills.map((skill) => {
-    const path = skillPath(fetched, skill);
-    const others = duplicates.get(skill);
+    const path = skillPath(fetched, skill)
+    const others = duplicates.get(skill)
     return Object.freeze({
       name: getSkillDisplayName(skill),
       description: skill.description,
@@ -144,27 +135,24 @@ async function createSkillSource(input: string, raw: FetchedSource): Promise<Ski
       ...(others && { duplicates: Object.freeze(others) }),
       ...(skill.pluginName && { pluginName: skill.pluginName }),
       ...(skill.metadata && { metadata: Object.freeze({ ...skill.metadata }) }),
-    });
-  });
+    })
+  })
 
-  const { resolved, parsed } = fetched;
-  const commit =
-    GIT_SOURCE_TYPES.has(parsed.type) && resolved!.tempDir && !resolved!.blobResult
-      ? ((await getHeadCommit(resolved!.tempDir)) ?? undefined)
-      : undefined;
+  const { resolved, parsed } = fetched
+  const commit = GIT_SOURCE_TYPES.has(parsed.type) && resolved!.tempDir && !resolved!.blobResult ? ((await getHeadCommit(resolved!.tempDir)) ?? undefined) : undefined
 
-  const state: SourceState = { fetched, disposed: false };
+  const state: SourceState = { fetched, disposed: false }
   const handle: SkillSource = Object.freeze({
     source: toSourceInfo(input, parsed, commit),
     skills: Object.freeze(skills),
     async dispose() {
-      if (state.disposed) return;
-      state.disposed = true;
-      await releaseSource(fetched);
+      if (state.disposed) return
+      state.disposed = true
+      await releaseSource(fetched)
     },
-  });
-  sourceStates.set(handle, state);
-  return handle;
+  })
+  sourceStates.set(handle, state)
+  return handle
 }
 
 /**
@@ -173,52 +161,52 @@ async function createSkillSource(input: string, raw: FetchedSource): Promise<Ski
  * symlinked copy is not seen at all.)
  */
 function dedupeSkills(fetched: FetchedSource): {
-  fetched: FetchedSource;
-  duplicates: Map<Skill, string[]>;
+  fetched: FetchedSource
+  duplicates: Map<Skill, string[]>
 } {
-  const resolved = fetched.resolved!;
-  const first = new Map<string, Skill>();
-  const duplicates = new Map<Skill, string[]>();
+  const resolved = fetched.resolved!
+  const first = new Map<string, Skill>()
+  const duplicates = new Map<Skill, string[]>()
 
   for (const skill of resolved.skills) {
-    const name = getSkillDisplayName(skill);
-    const winner = first.get(name);
+    const name = getSkillDisplayName(skill)
+    const winner = first.get(name)
     if (!winner) {
-      first.set(name, skill);
-      continue;
+      first.set(name, skill)
+      continue
     }
-    const path = skillPath(fetched, skill);
-    if (path !== undefined) duplicates.set(winner, [...(duplicates.get(winner) ?? []), path]);
+    const path = skillPath(fetched, skill)
+    if (path !== undefined) duplicates.set(winner, [...(duplicates.get(winner) ?? []), path])
   }
 
   return {
     fetched: { ...fetched, resolved: { ...resolved, skills: [...first.values()] } },
     duplicates,
-  };
+  }
 }
 
 /** A skill's folder relative to the source root, `/`-separated; undefined when unknown. */
 function skillPath({ resolved }: FetchedSource, skill: Skill): string | undefined {
   if ('repoPath' in skill && typeof skill.repoPath === 'string') {
-    return posix.dirname(skill.repoPath);
+    return posix.dirname(skill.repoPath)
   }
-  const root = resolved?.rootDir;
-  if (!root || !skill.path) return undefined;
-  const rel = relative(root, skill.path);
-  return rel === '' ? '.' : rel.split(sep).join('/');
+  const root = resolved?.rootDir
+  if (!root || !skill.path) return undefined
+  const rel = relative(root, skill.path)
+  return rel === '' ? '.' : rel.split(sep).join('/')
 }
 
 /** The fetched source behind a handle returned by resolveSource. */
 export function getFetchedSource(handle: SkillSource): FetchedSource {
-  const state = sourceStates.get(handle);
+  const state = sourceStates.get(handle)
   if (!state) {
     throw diagnostics.SKILLS_INVALID_OPTION_VALUE({
       option: 'source',
       expected: 'a source string or a SkillSource returned by resolveSource()',
-    });
+    })
   }
   if (state.disposed) {
-    throw diagnostics.SKILLS_SOURCE_DISPOSED();
+    throw diagnostics.SKILLS_SOURCE_DISPOSED()
   }
-  return state.fetched;
+  return state.fetched
 }
