@@ -3,8 +3,8 @@ name: HagiCode single-file release
 # Rebuilds an upstream release of vercel-labs/skills as ONE Node-runnable file and
 # publishes it as a GitHub Release of THIS repository (not to npm).
 #
-# The Release tag is exactly the upstream tag (for example v1.10.1) and points at the
-# same upstream commit, so versions can be tracked by tag name and by commit.
+# The Release tag is exactly the upstream tag (for example v1.10.1): same name, same tag
+# object, same commit, so versions can be tracked by tag name and by commit.
 # Consumers download that tag plus its .sha256 and fail on a mismatch.
 
 on:
@@ -128,7 +128,7 @@ jobs:
 
           - Run it with Node 22.20 or newer: \`node skills.mjs --help\`
           - SHA-256: \`${sha}\`
-          - This release tag is the upstream tag \`${UPSTREAM_TAG}\` on the same upstream commit.
+          - This release tag is the upstream tag \`${UPSTREAM_TAG}\` itself (same tag object, same commit).
           - The only change to upstream is that the version string is fixed at build time.
           - \`THIRD-PARTY-NOTICES.md\` lists the license text of every package inside \`skills.mjs\`. Keep it with the file when you redistribute it.
           - Built by workflow run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
@@ -139,9 +139,17 @@ jobs:
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
           fi
-          # Tag = upstream tag, on the upstream commit. Created explicitly and verified, so the
-          # Release can never silently point at a different commit.
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${upstream_commit}" >/dev/null
+          # Tag = the upstream tag itself: the same name and the very same tag object (annotated
+          # or not) as in the upstream repository, so `git fetch upstream --tags` finds no
+          # conflict. The fork shares objects with upstream, so the ref can point at it.
+          tag_object="$(gh api "repos/${UPSTREAM_REPO}/git/ref/tags/${UPSTREAM_TAG}" --jq .object.sha)"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${tag_object}" >/dev/null
+          # Fail closed: the tag must resolve to the commit this build was made from.
+          [ "$(gh api "repos/${GITHUB_REPOSITORY}/commits/${RELEASE_TAG}" --jq .sha)" = "$upstream_commit" ] || {
+            echo "tag ${RELEASE_TAG} does not resolve to the upstream commit ${upstream_commit}"
+            gh api -X DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${RELEASE_TAG}" >/dev/null
+            exit 1
+          }
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
