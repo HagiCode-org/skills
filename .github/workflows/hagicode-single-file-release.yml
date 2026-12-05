@@ -1,0 +1,136 @@
+name: HagiCode single-file release
+
+# Rebuilds an upstream release of vercel-labs/skills as ONE Node-runnable file and
+# publishes it as a GitHub Release of THIS repository (not to npm).
+# Consumers download a fixed tag plus its .sha256 and fail on a mismatch.
+
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: 'Upstream release tag to rebuild, for example v1.10.1'
+        required: true
+        type: string
+      revision:
+        description: 'Downstream revision of that upstream version (a release is never overwritten; bump this to rebuild)'
+        required: true
+        default: '1'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: single-file-release-${{ inputs.upstream_tag }}-${{ inputs.revision }}
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: vercel-labs/skills
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      UPSTREAM_TAG: ${{ inputs.upstream_tag }}
+      REVISION: ${{ inputs.revision }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$UPSTREAM_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "upstream_tag must look like v1.2.3 (no prerelease suffix)"; exit 1; }
+          [[ "$REVISION" =~ ^[1-9][0-9]*$ ]] || { echo "revision must be a positive integer"; exit 1; }
+          echo "RELEASE_TAG=${UPSTREAM_TAG}-hagicode.${REVISION}" >> "$GITHUB_ENV"
+
+      - name: Refuse to overwrite an existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists. Releases are immutable; use a new revision."
+            exit 1
+          fi
+
+      - name: Checkout downstream tooling
+        uses: actions/checkout@v6
+        with:
+          path: tooling
+
+      - name: Checkout upstream release
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ env.UPSTREAM_REPO }}
+          ref: refs/tags/${{ inputs.upstream_tag }}
+          path: src
+          fetch-depth: 1
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: src/package.json
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Check the tag matches the package version
+        working-directory: src
+        run: |
+          pkg_version="$(node -p "require('./package.json').version")"
+          [ "v${pkg_version}" = "$UPSTREAM_TAG" ] || { echo "Tag $UPSTREAM_TAG does not match package.json version $pkg_version"; exit 1; }
+
+      - name: Install dependencies (no install scripts)
+        working-directory: src
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Build upstream
+        working-directory: src
+        run: pnpm build
+
+      - name: Build the single file
+        working-directory: src
+        run: |
+          cp ../tooling/scripts/hagicode-single-file.mjs scripts/hagicode-single-file.mjs
+          node scripts/hagicode-single-file.mjs release-assets
+
+      - name: Verify the checksum file
+        working-directory: src/release-assets
+        run: sha256sum --check skills.mjs.sha256
+
+      - name: Smoke test on the minimum supported Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22.20.0'
+
+      - name: Run the single file from an empty directory on Node 22.20
+        run: |
+          iso="$(mktemp -d)"; cp src/release-assets/skills.mjs "$iso/"
+          cd "$(mktemp -d)"
+          node --version
+          [ "$(node "$iso/skills.mjs" --version)" = "${UPSTREAM_TAG#v}" ]
+          node "$iso/skills.mjs" --help >/dev/null
+          node "$iso/skills.mjs" list >/dev/null
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        working-directory: src/release-assets
+        run: |
+          sha="$(cut -d' ' -f1 skills.mjs.sha256)"
+          upstream_commit="$(node -p "require('./build-info.json').upstreamCommit")"
+          cat > notes.md <<EOF
+          Single-file build of [\`skills@${UPSTREAM_TAG#v}\`](https://github.com/${UPSTREAM_REPO}/releases/tag/${UPSTREAM_TAG}) (upstream commit \`${upstream_commit}\`), MIT License.
+
+          - Run it with Node 22.20 or newer: \`node skills.mjs --help\`
+          - SHA-256: \`${sha}\`
+          - The only change to upstream is that the version string is fixed at build time.
+          - \`THIRD-PARTY-NOTICES.md\` lists the license text of every package inside \`skills.mjs\`. Keep it with the file when you redistribute it.
+          - Built by workflow run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+
+          This is an unofficial downstream build and is not published to npm. For the official package see https://github.com/${UPSTREAM_REPO}.
+          EOF
+          gh release create "$RELEASE_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "${GITHUB_SHA}" \
+            --title "skills ${UPSTREAM_TAG#v} single file (revision ${REVISION})" \
+            --notes-file notes.md \
+            skills.mjs skills.mjs.sha256 THIRD-PARTY-NOTICES.md LICENSE build-info.json
