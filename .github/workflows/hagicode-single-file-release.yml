@@ -2,7 +2,10 @@ name: HagiCode single-file release
 
 # Rebuilds an upstream release of vercel-labs/skills as ONE Node-runnable file and
 # publishes it as a GitHub Release of THIS repository (not to npm).
-# Consumers download a fixed tag plus its .sha256 and fail on a mismatch.
+#
+# The Release tag is exactly the upstream tag (for example v1.10.1) and points at the
+# same upstream commit, so versions can be tracked by tag name and by commit.
+# Consumers download that tag plus its .sha256 and fail on a mismatch.
 
 on:
   workflow_dispatch:
@@ -11,17 +14,17 @@ on:
         description: 'Upstream release tag to rebuild, for example v1.10.1'
         required: true
         type: string
-      revision:
-        description: 'Downstream revision of that upstream version (a release is never overwritten; bump this to rebuild)'
-        required: true
-        default: '1'
-        type: string
+      replace:
+        description: 'Delete and recreate the Release of this tag if it already exists (changes the checksum consumers have pinned)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
 
 concurrency:
-  group: single-file-release-${{ inputs.upstream_tag }}-${{ inputs.revision }}
+  group: single-file-release-${{ inputs.upstream_tag }}
   cancel-in-progress: false
 
 env:
@@ -32,21 +35,23 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UPSTREAM_TAG: ${{ inputs.upstream_tag }}
-      REVISION: ${{ inputs.revision }}
+      REPLACE: ${{ inputs.replace }}
     steps:
       - name: Validate inputs
         run: |
           [[ "$UPSTREAM_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "upstream_tag must look like v1.2.3 (no prerelease suffix)"; exit 1; }
-          [[ "$REVISION" =~ ^[1-9][0-9]*$ ]] || { echo "revision must be a positive integer"; exit 1; }
-          echo "RELEASE_TAG=${UPSTREAM_TAG}-hagicode.${REVISION}" >> "$GITHUB_ENV"
+          echo "RELEASE_TAG=${UPSTREAM_TAG}" >> "$GITHUB_ENV"
 
       - name: Refuse to overwrite an existing release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Release $RELEASE_TAG already exists. Releases are immutable; use a new revision."
-            exit 1
+            if [ "$REPLACE" != "true" ]; then
+              echo "Release $RELEASE_TAG already exists. Releases are immutable by default; run again with replace=true to rebuild it."
+              exit 1
+            fi
+            echo "replace=true: the existing Release $RELEASE_TAG and its tag will be deleted after the new build succeeds."
           fi
 
       - name: Checkout downstream tooling
@@ -116,21 +121,30 @@ jobs:
         working-directory: src/release-assets
         run: |
           sha="$(cut -d' ' -f1 skills.mjs.sha256)"
-          upstream_commit="$(node -p "require('./build-info.json').upstreamCommit")"
+          upstream_commit="$(git -C .. rev-parse HEAD)"
+          [ "$upstream_commit" = "$(node -p "require('./build-info.json').upstreamCommit")" ] || { echo "build-info does not match the checked-out upstream commit"; exit 1; }
           cat > notes.md <<EOF
           Single-file build of [\`skills@${UPSTREAM_TAG#v}\`](https://github.com/${UPSTREAM_REPO}/releases/tag/${UPSTREAM_TAG}) (upstream commit \`${upstream_commit}\`), MIT License.
 
           - Run it with Node 22.20 or newer: \`node skills.mjs --help\`
           - SHA-256: \`${sha}\`
+          - This release tag is the upstream tag \`${UPSTREAM_TAG}\` on the same upstream commit.
           - The only change to upstream is that the version string is fixed at build time.
           - \`THIRD-PARTY-NOTICES.md\` lists the license text of every package inside \`skills.mjs\`. Keep it with the file when you redistribute it.
           - Built by workflow run ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
 
           This is an unofficial downstream build and is not published to npm. For the official package see https://github.com/${UPSTREAM_REPO}.
           EOF
+          # The build succeeded, so it is now safe to remove a Release that is being replaced.
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --cleanup-tag --yes
+          fi
+          # Tag = upstream tag, on the upstream commit. Created explicitly and verified, so the
+          # Release can never silently point at a different commit.
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/git/refs" -f ref="refs/tags/${RELEASE_TAG}" -f sha="${upstream_commit}" >/dev/null
           gh release create "$RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --target "${GITHUB_SHA}" \
-            --title "skills ${UPSTREAM_TAG#v} single file (revision ${REVISION})" \
+            --verify-tag \
+            --title "skills ${UPSTREAM_TAG#v} (single file)" \
             --notes-file notes.md \
             skills.mjs skills.mjs.sha256 THIRD-PARTY-NOTICES.md LICENSE build-info.json
