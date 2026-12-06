@@ -6,6 +6,15 @@ This file provides guidance to AI coding agents working on the `skills` CLI code
 
 `skills` is the CLI for the open agent skills ecosystem.
 
+## Fork (HagiCode)
+
+This repository is HagiCode's fork of `vercel-labs/skills`. Its workflow form is `local-hub-source-fork`.
+
+- Remotes: `origin` is the NAS Gitea hub and the working remote. `github` is the public host (`HagiCode-org/skills`), which `sync-main` keeps in step with the hub. `upstream` is `vercel-labs/skills`.
+- Work on `main`. Commit, then `git push origin main`. Do not push to `upstream`, and do not push to `github` directly.
+- To bring upstream in: fetch `upstream`, merge its default branch into `main`, push to `origin`. Do not rebase history that is already on the hub, and do not force-push.
+- Fork-only CI: `.gitea/workflows/sync-main.yml` fast-forwards GitHub's `main` from the hub and never forces it. `.github/workflows/hagicode-single-file-release.yml` (manual, input `upstream_tag`) rebuilds an upstream release as one Node-runnable file and publishes it as a GitHub Release of this repository, with the same tag name. It does not publish to npm.
+
 ## Commands
 
 | Command                       | Description                                         |
@@ -27,7 +36,7 @@ Aliases: `skills a` works for `add`. `skills i` works for `install`; with a sour
 src/
 ├── index.ts         # Public library entry: named re-exports of src/api only
 ├── cli.ts           # CLI entry point: command routing, banner, help
-├── diagnostics.ts   # nostics catalog of every error/warning code (SKILLS_<WHAT_WENT_WRONG>) + warn()/withWarnings()
+├── diagnostics.ts   # diagnostics catalog of every error/warning code (SKILLS_<WHAT_WENT_WRONG>) + warn()/withWarnings()
 ├── types.ts         # Shared TypeScript types
 ├── api/             # Programmatic API (see docs/api.md)
 │   ├── types.ts     # Hand-written public types (never alias internal types)
@@ -168,7 +177,7 @@ Keep the API small and stable (full rules in [docs/api.md](docs/api.md#stability
 
 ## Error Handling
 
-All user-facing errors and warnings come from the `nostics` catalog in `src/diagnostics.ts`. Throw `diagnostics.SKILLS_X({...})` instead of `new Error(...)`, check one code with `diagnostics.SKILLS_X.is(error)`, and print caught errors with `formatError(error)`. When callers match a whole group of codes (e.g. git clone failures), give the group its own `defineDiagnostics()` catalog and check it with `catalog.is(error)`; add it to the merged `diagnostics` export. Never compare `error.code` by hand. Use `InferDiagnosticCodes`, not `keyof typeof diagnostics`, for the code union. Codes are permanent: never rename or reuse one.
+All user-facing errors and warnings come from the `diagnostics` catalog in `src/diagnostics.ts`. Throw `diagnostics.SKILLS_X({...})` instead of `new Error(...)`, check one code with `diagnostics.SKILLS_X.is(error)`, and print caught errors with `formatError(error)`. When callers match a whole group of codes (e.g. git clone failures), give the group its own `defineDiagnostics()` catalog and check it with `catalog.is(error)`; add it to the merged `diagnostics` export. Never compare `error.code` by hand. Use `InferDiagnosticCodes`, not `keyof typeof diagnostics`, for the code union. Codes are permanent: never rename or reuse one.
 
 ## Factory collaboration
 
@@ -223,7 +232,7 @@ pnpm run -C scripts sync-agents.ts
 
 ## Code Style
 
-This project uses Prettier for code formatting. **Always run `pnpm format` before committing changes** to ensure consistent formatting.
+This project formats with Vite+ (`vp fmt`, options in `vite.config.ts`), wrapped by the `pnpm format` script. **Always run `pnpm format` before committing changes** to ensure consistent formatting.
 
 ```bash
 # Format all files
@@ -245,6 +254,8 @@ CI will fail if code is not properly formatted.
 - **Verify and self-review before sending a PR**: Run the relevant checks (build, type-check, formatting, and tests) and self-review the diff before opening a PR.
 
 ## Publishing
+
+These steps are upstream's npm flow. This fork's own release is the single-file GitHub Release described under Fork.
 
 ```bash
 # 1. Bump version in package.json
