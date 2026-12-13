@@ -1,0 +1,66 @@
+name: HagiCode single-file discover
+
+# Follows the upstream repository on a schedule. When upstream has published a new stable
+# release (the one GitHub marks "latest": no draft, no prerelease) that this repository has no
+# Release for yet, it starts "HagiCode single-file release" for that tag.
+#
+# It only ever looks at upstream's latest release, so it never backfills older versions, and it
+# never passes replace=true, so an existing Release is never touched. Run it by hand
+# (workflow_dispatch) to check immediately; set dry_run to only report what it would do.
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Only report what would be started, do not start the release workflow'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  actions: write
+
+concurrency:
+  group: single-file-discover
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: vercel-labs/skills
+  RELEASE_WORKFLOW: hagicode-single-file-release.yml
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Find the latest stable upstream release
+        run: |
+          tag="$(gh api "repos/${UPSTREAM_REPO}/releases/latest" --jq .tag_name)"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Latest upstream release '$tag' is not a plain vX.Y.Z tag; nothing to do."; exit 0; }
+          echo "UPSTREAM_TAG=$tag" >> "$GITHUB_ENV"
+          echo "Latest upstream release: $tag"
+
+      - name: Start the release workflow when this repository has no Release for it
+        if: env.UPSTREAM_TAG != ''
+        run: |
+          if gh release view "$UPSTREAM_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $UPSTREAM_TAG already exists here; up to date."
+            exit 0
+          fi
+          active="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$RELEASE_WORKFLOW" --status in_progress --json databaseId --jq length)"
+          queued="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$RELEASE_WORKFLOW" --status queued --json databaseId --jq length)"
+          if [ "$((active + queued))" -gt 0 ]; then
+            echo "A release run is already queued or in progress; will check again on the next run."
+            exit 0
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "dry_run: would start $RELEASE_WORKFLOW for $UPSTREAM_TAG"
+            exit 0
+          fi
+          echo "No Release for $UPSTREAM_TAG here; starting $RELEASE_WORKFLOW"
+          gh workflow run "$RELEASE_WORKFLOW" --repo "$GITHUB_REPOSITORY" -f upstream_tag="$UPSTREAM_TAG" -f replace=false

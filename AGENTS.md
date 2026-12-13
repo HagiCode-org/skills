@@ -13,7 +13,7 @@ This repository is HagiCode's fork of `vercel-labs/skills`. Its workflow form is
 - Remotes: `origin` is the NAS Gitea hub and the working remote. `github` is the public host (`HagiCode-org/skills`), which `sync-main` keeps in step with the hub. `upstream` is `vercel-labs/skills`.
 - Work on `main`. Commit, then `git push origin main`. Do not push to `upstream`, and do not push to `github` directly.
 - To bring upstream in: fetch `upstream`, merge its default branch into `main`, push to `origin`. Do not rebase history that is already on the hub, and do not force-push.
-- Fork-only CI: `.gitea/workflows/sync-main.yml` fast-forwards GitHub's `main` from the hub and never forces it. `.github/workflows/hagicode-single-file-release.yml` (manual, input `upstream_tag`) rebuilds an upstream release as one Node-runnable file and publishes it as a GitHub Release of this repository, with the same tag name. It does not publish to npm.
+- Fork-only CI: `.gitea/workflows/sync-main.yml` fast-forwards GitHub's `main` from the hub and never forces it. `.github/workflows/hagicode-single-file-release.yml` (manual, input `upstream_tag`) rebuilds an upstream release as one Node-runnable file and publishes it as a GitHub Release of this repository, with the same tag name. It does not publish to npm. `.github/workflows/hagicode-single-file-discover.yml` runs it on a schedule (every 6 hours, or by hand; `dry_run` only reports): when upstream's latest stable release has no Release here yet, it starts the release workflow for that tag with `replace=false`. It never backfills older tags and never overwrites an existing Release.
 
 ## Commands
 
