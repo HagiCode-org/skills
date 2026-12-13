@@ -2,7 +2,7 @@
 # on GitHub, as the very same tag object. It runs here because the NAS token GH_SYNC_TOKEN may
 # push tags that point at commits changing .github/workflows, which GitHub's own GITHUB_TOKEN may not.
 #
-# Only the highest stable tag is looked at, only a missing tag is pushed, and nothing is ever
+# Only the highest stable tag (or the one given as the manual `tag` input) is looked at, only a missing tag is pushed, and nothing is ever
 # forced: a tag that already exists with a different object fails the run instead of being replaced.
 # After a new tag reaches GitHub it starts "HagiCode single-file discover" there, which builds the
 # Release. That last call is best effort; the scheduled discover run on GitHub is the fallback.
@@ -14,6 +14,11 @@ on:
   schedule:
     - cron: "7 */6 * * *"
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Push this upstream tag (vX.Y.Z) instead of the newest one, e.g. to backfill or rehearse"
+        required: false
+        default: ""
 
 concurrency:
   group: sync-upstream-tags
@@ -31,6 +36,7 @@ jobs:
           GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
           NAS_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          TAG_INPUT: ${{ github.event.inputs.tag }}
         run: |
           set -eu
           nas="${GITEA_INSTANCE_URL:-http://192.168.50.148:30500}"
@@ -38,8 +44,13 @@ jobs:
           gh_url="https://x-access-token:${GH_SYNC_TOKEN}@github.com/${REPO}.git"
           up_url="https://github.com/${UPSTREAM_REPO}.git"
 
-          tag="$(git ls-remote --tags --refs "$up_url" 'refs/tags/v*' | cut -f2 | sed 's#^refs/tags/##' \
-            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)" || tag=
+          if [ -n "${TAG_INPUT:-}" ]; then
+            echo "$TAG_INPUT" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "tag input must look like v1.2.3" >&2; exit 1; }
+            tag="$TAG_INPUT"
+          else
+            tag="$(git ls-remote --tags --refs "$up_url" 'refs/tags/v*' | cut -f2 | sed 's#^refs/tags/##' \
+              | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)" || tag=
+          fi
           [ -n "$tag" ] || { echo "could not find a stable vX.Y.Z tag upstream" >&2; exit 1; }
           echo "newest upstream stable tag: $tag"
 
