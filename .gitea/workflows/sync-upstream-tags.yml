@@ -1,0 +1,78 @@
+# Brings the tag of upstream's latest stable release (vercel-labs/skills) into this repository, on the NAS and
+# on GitHub, as the very same tag object. It runs here because the NAS token GH_SYNC_TOKEN may
+# push tags that point at commits changing .github/workflows, which GitHub's own GITHUB_TOKEN may not.
+#
+# Only the latest stable release is looked at, only a missing tag is pushed, and nothing is ever
+# forced: a tag that already exists with a different object fails the run instead of being replaced.
+# After a new tag reaches GitHub it starts "HagiCode single-file discover" there, which builds the
+# Release. That last call is best effort; the scheduled discover run on GitHub is the fallback.
+# Needs the secret GH_SYNC_TOKEN and a runner with label ubuntu-latest.
+name: sync-upstream-tags
+
+on:
+  schedule:
+    - cron: "7 */6 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: sync-upstream-tags
+  cancel-in-progress: false
+
+env:
+  UPSTREAM_REPO: vercel-labs/skills
+
+jobs:
+  tags:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Push the latest upstream release tag
+        env:
+          GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
+          NAS_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          nas="${GITEA_INSTANCE_URL:-http://192.168.50.148:30500}"
+          nas_url="http://x-access-token:${NAS_TOKEN}@${nas#http://}/${REPO}.git"
+          gh_url="https://x-access-token:${GH_SYNC_TOKEN}@github.com/${REPO}.git"
+          up_url="https://github.com/${UPSTREAM_REPO}.git"
+
+          tag="$(curl -fsS -H "Authorization: Bearer ${GH_SYNC_TOKEN}" -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest" \
+            | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
+          [ -n "$tag" ] || { echo "could not read the latest upstream release" >&2; exit 1; }
+          case "$tag" in
+            v[0-9]*.[0-9]*.[0-9]*) ;;
+            *) echo "latest upstream release '$tag' is not a vX.Y.Z tag; nothing to do"; exit 0 ;;
+          esac
+          echo "latest upstream release: $tag"
+
+          work=$(mktemp -d); cd "$work"; git init -q --bare
+          ref="refs/tags/$tag"
+          up_obj="$(git ls-remote "$up_url" "$ref" | cut -f1)"
+          [ -n "$up_obj" ] || { echo "upstream has no tag $tag" >&2; exit 1; }
+          echo "upstream tag object: $up_obj"
+
+          fetched=0
+          pushed_gh=0
+          for target in nas gh; do
+            if [ "$target" = nas ]; then url="$nas_url"; else url="$gh_url"; fi
+            have="$(git ls-remote "$url" "$ref" | cut -f1)"
+            if [ "$have" = "$up_obj" ]; then echo "$target: $tag already is the upstream object"; continue; fi
+            if [ -n "$have" ]; then echo "$target: $tag exists as $have but upstream has $up_obj; refusing to overwrite" >&2; exit 1; fi
+            if [ "$fetched" = 0 ]; then
+              git fetch -q "$up_url" "+$ref:$ref"
+              fetched=1
+            fi
+            git push -q "$url" "$ref:$ref"
+            echo "$target: pushed $tag"
+            [ "$target" = gh ] && pushed_gh=1
+          done
+
+          if [ "$pushed_gh" = 1 ]; then
+            code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer ${GH_SYNC_TOKEN}" -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${REPO}/actions/workflows/hagicode-single-file-discover.yml/dispatches" \
+              -d '{"ref":"main","inputs":{"dry_run":"false"}}')" || code=000
+            echo "discover dispatch on GitHub: HTTP $code (204 means started; otherwise the scheduled run picks it up)"
+          fi
