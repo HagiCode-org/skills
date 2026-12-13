@@ -1,12 +1,13 @@
-# Brings the tag of upstream's latest stable release (vercel-labs/skills) into this repository, on the NAS and
+# Brings the highest stable vX.Y.Z tag of upstream (vercel-labs/skills) into this repository, on the NAS and
 # on GitHub, as the very same tag object. It runs here because the NAS token GH_SYNC_TOKEN may
 # push tags that point at commits changing .github/workflows, which GitHub's own GITHUB_TOKEN may not.
 #
-# Only the latest stable release is looked at, only a missing tag is pushed, and nothing is ever
+# Only the highest stable tag is looked at, only a missing tag is pushed, and nothing is ever
 # forced: a tag that already exists with a different object fails the run instead of being replaced.
 # After a new tag reaches GitHub it starts "HagiCode single-file discover" there, which builds the
 # Release. That last call is best effort; the scheduled discover run on GitHub is the fallback.
-# Needs the secret GH_SYNC_TOKEN and a runner with label ubuntu-latest.
+# Needs the secret GH_SYNC_TOKEN and a runner with label ubuntu-latest. The runner image has only git,
+# so the tag is read with git ls-remote; the dispatch uses curl or node when one of them exists.
 name: sync-upstream-tags
 
 on:
@@ -25,7 +26,7 @@ jobs:
   tags:
     runs-on: ubuntu-latest
     steps:
-      - name: Push the latest upstream release tag
+      - name: Push the newest upstream release tag
         env:
           GH_SYNC_TOKEN: ${{ secrets.GH_SYNC_TOKEN }}
           NAS_TOKEN: ${{ github.token }}
@@ -37,15 +38,10 @@ jobs:
           gh_url="https://x-access-token:${GH_SYNC_TOKEN}@github.com/${REPO}.git"
           up_url="https://github.com/${UPSTREAM_REPO}.git"
 
-          tag="$(curl -fsS -H "Authorization: Bearer ${GH_SYNC_TOKEN}" -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${UPSTREAM_REPO}/releases/latest" \
-            | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1)"
-          [ -n "$tag" ] || { echo "could not read the latest upstream release" >&2; exit 1; }
-          case "$tag" in
-            v[0-9]*.[0-9]*.[0-9]*) ;;
-            *) echo "latest upstream release '$tag' is not a vX.Y.Z tag; nothing to do"; exit 0 ;;
-          esac
-          echo "latest upstream release: $tag"
+          tag="$(git ls-remote --tags --refs "$up_url" 'refs/tags/v*' | cut -f2 | sed 's#^refs/tags/##' \
+            | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)" || tag=
+          [ -n "$tag" ] || { echo "could not find a stable vX.Y.Z tag upstream" >&2; exit 1; }
+          echo "newest upstream stable tag: $tag"
 
           work=$(mktemp -d); cd "$work"; git init -q --bare
           ref="refs/tags/$tag"
@@ -70,9 +66,15 @@ jobs:
           done
 
           if [ "$pushed_gh" = 1 ]; then
-            code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST \
-              -H "Authorization: Bearer ${GH_SYNC_TOKEN}" -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${REPO}/actions/workflows/hagicode-single-file-discover.yml/dispatches" \
-              -d '{"ref":"main","inputs":{"dry_run":"false"}}')" || code=000
-            echo "discover dispatch on GitHub: HTTP $code (204 means started; otherwise the scheduled run picks it up)"
+            url="https://api.github.com/repos/${REPO}/actions/workflows/hagicode-single-file-discover.yml/dispatches"
+            body='{"ref":"main","inputs":{"dry_run":"false"}}'
+            if command -v curl >/dev/null 2>&1; then
+              code="$(curl -sS -o /dev/null -w '%{http_code}' -X POST -H "Authorization: Bearer ${GH_SYNC_TOKEN}" \
+                -H "Accept: application/vnd.github+json" "$url" -d "$body")" || code=000
+            elif command -v node >/dev/null 2>&1; then
+              code="$(URL="$url" BODY="$body" node -e 'fetch(process.env.URL,{method:"POST",headers:{Authorization:"Bearer "+process.env.GH_SYNC_TOKEN,Accept:"application/vnd.github+json"},body:process.env.BODY}).then(r=>console.log(r.status),()=>console.log("000"))')" || code=000
+            else
+              code="skipped (no curl or node on the runner)"
+            fi
+            echo "discover dispatch on GitHub: ${code} (204 means started; otherwise the scheduled run picks it up)"
           fi
