@@ -27,6 +27,9 @@ This repository is HagiCode's fork of `vercel-labs/skills`. Its workflow form is
 | `skills list`                 | List installed skills (alias: `ls`)                 |
 | `skills update [skills...]`   | Update skills to latest versions                    |
 | `skills init [name]`          | Create a new SKILL.md template                      |
+| `skills find [query]`         | Search skills.sh for skills                         |
+| `skills remove [skills...]`   | Remove installed skills                             |
+| `skills check`                | Check installed skills for updates                  |
 
 Aliases: `skills a` works for `add`. `skills i` works for `install`; with a source, `install` behaves like `add`. `skills ls` works for `list`. The pre-1.9 names `experimental_install` and `experimental_sync` remain compatibility aliases for `install` and `sync`.
 
@@ -45,7 +48,9 @@ src/
 │   ├── resolve.ts   # resolveSource / SkillSource handles
 │   ├── install.ts   # installSkills
 │   ├── list.ts      # listSkills
-│   └── remove.ts    # removeSkills
+│   ├── remove.ts    # removeSkills
+│   ├── search.ts    # searchSkills (skills.sh, same order as skills find)
+│   └── version.ts   # version of the installed package
 ├── commands/        # One file (or folder) per CLI command
 │   ├── args.ts      # Shared subcommand option parsing (util.parseArgs)
 │   ├── add/
@@ -69,6 +74,7 @@ src/
 ├── skills/
 │   ├── discovery.ts   # Skill discovery and SKILL.md parsing
 │   ├── frontmatter.ts, hash.ts, sanitize.ts
+│   ├── list-state.ts  # installed-skill state for skills list
 │   ├── plugin-manifest.ts # Plugin manifest discovery support
 │   └── package-field.ts   # The `skills` field of package.json
 ├── sources/
@@ -77,11 +83,15 @@ src/
 │   ├── blob.ts        # skills.sh blob fast path
 │   ├── download.ts, archive.ts # Direct SKILL.md and archive downloads
 │   ├── skills-sh.ts   # skills.sh.json paths and pack tree hash
+│   ├── search.ts      # skills.sh search API client
+│   ├── clone-marker.ts # in-memory record of clone roots created by cloneRepo()
 │   └── wellknown.ts   # Well-known endpoint provider
 ├── lock/
 │   ├── file.ts        # Shared lock file I/O: validated read, sorted atomic write, cross-process mutex
-│   ├── global.ts      # Global lock file (~/.agents/.skill-lock.json)
+│   ├── global.ts      # Global lock file (~/.agents/.skill-lock.json, or $XDG_STATE_HOME/skills/ when set)
 │   └── local.ts       # Local lock file (skills-lock.json, checked in)
+├── security/
+│   └── audit.ts       # Partner security audit lookup and flagged-skill notice
 ├── ui/
 │   ├── color.ts, format.ts, prompts.ts
 │   └── search-multiselect.ts # Interactive searchable multiselect
@@ -131,8 +141,8 @@ __snapshots__/tsnapi/          # Public API snapshot, checked by every build
 
 1. Read `~/.agents/.skill-lock.json` for installed skills
 2. Filter to Git-backed skills that have `skillPath`. A missing `skillFolderHash` marks an entry migrated from an older lock; it is checked and the hash is filled in on the first update.
-3. For each skill, call `fetchSkillFolderHash(source, skillPath, token)`. Tree requests start anonymously, then use an explicit `GITHUB_TOKEN`/`GH_TOKEN`, then `gh api` without exporting the GitHub CLI credential.
-4. `fetchSkillFolderHash` calls the GitHub Trees API (`/git/trees/<branch>?recursive=1` for `main`, then `master` fallback); update checks fall back to an authenticated Git clone when API access is unavailable.
+3. For each skill, call `fetchSkillFolderHash(ownerRepo, skillPath, getToken)`; `getToken` is a lazy resolver, called only when the anonymous request needs authentication. Tree requests start anonymously, then use an explicit `GITHUB_TOKEN`/`GH_TOKEN`, then `gh api` without exporting the GitHub CLI credential.
+4. `fetchSkillFolderHash` calls the GitHub Trees API (`/git/trees/<branch>?recursive=1`, trying `HEAD`, `main`, then `master`; an explicit `ref` replaces that list); update checks fall back to an authenticated Git clone when API access is unavailable.
 5. Compare latest folder tree SHA with lock file `skillFolderHash`; mismatch means update available
 6. `skills update` reinstalls changed skills in-process: project skills straight from the clone made in step 4, global skills by fetching each changed skill (in parallel, via `fetchSources` in `src/commands/add/pipeline.ts`) and writing it with `installFetched`. Placement mirrors `add -y` (`nonInteractiveTargetAgents`, `defaultInstallMode`) and lock entries are refreshed in place.
 7. Direct downloads (raw `SKILL.md`, archives, Notion) are locked as `sourceType: 'download'` with a `sourceUrl` that fetches them again (`notion://packs/<id>` for Notion packs). Update downloads each URL again and compares the content hash. URLs with a query string or user info are never locked, because they may carry credentials.
@@ -226,8 +236,8 @@ pnpm format
 pnpm format:check
 
 # Validate and sync agent metadata/docs
-pnpm run -C scripts validate-agents.ts
-pnpm run -C scripts sync-agents.ts
+node scripts/validate-agents.ts
+node scripts/sync-agents.ts
 ```
 
 ## Code Style
@@ -265,6 +275,8 @@ pnpm build
 npm publish
 ```
 
+`.github/workflows/publish.yml` is the manual workflow for this npm flow (`workflow_dispatch`, input `bump`: `patch` or `minor`).
+
 ## Adding a New Agent
 
 Before adding a new agent, consider recommending that the upstream agent support the universal `.agents/skills` directory (`~/.agents/skills` globally), which works naturally with the `skills` CLI without requiring a dedicated agent entry.
@@ -272,5 +284,5 @@ Before adding a new agent, consider recommending that the upstream agent support
 If a dedicated agent entry is still needed:
 
 1. Add the agent definition to `src/agents/definitions.ts`
-2. Run `pnpm run -C scripts validate-agents.ts` to validate
-3. Run `pnpm run -C scripts sync-agents.ts` to update README.md, generated docs, and package keywords
+2. Run `node scripts/validate-agents.ts` to validate
+3. Run `node scripts/sync-agents.ts` to update README.md, generated docs, and package keywords
