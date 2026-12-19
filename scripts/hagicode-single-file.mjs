@@ -39,11 +39,22 @@ cpSync(join(root, 'dist'), patchedDist, { recursive: true })
 
 // 2. Patch: the upstream code reads its version from `../package.json` at run time,
 //    which does not exist beside a single file and falls back to "0.0.0".
+//    Older upstream builds keep it in `const VERSION = getVersion();`; upstream 1.11+ calls
+//    `getVersion()` at each use instead. Patch whichever shape is present, and fail closed otherwise.
 const cliPath = join(patchedDist, 'cli.mjs')
 const original = readFileSync(cliPath, 'utf8')
 const marker = 'const VERSION = getVersion();'
-if (original.split(marker).length !== 2) die(`expected exactly one \`${marker}\` in dist/cli.mjs`)
-writeFileSync(cliPath, original.replace(marker, `const VERSION = ${JSON.stringify(pkg.version)};`))
+let patched
+if (original.split(marker).length === 2) {
+  patched = original.replace(marker, () => `const VERSION = ${JSON.stringify(pkg.version)};`)
+} else {
+  const readers = original.match(/^function getVersion\(\) \{\n[\s\S]*?\n\}\n/gm) ?? []
+  if (readers.length !== 1 || !readers[0].includes('"package.json"')) {
+    die(`expected \`${marker}\` or one getVersion() that reads package.json in dist/cli.mjs`)
+  }
+  patched = original.replace(readers[0], () => `function getVersion() {\n\treturn ${JSON.stringify(pkg.version)};\n}\n`)
+}
+writeFileSync(cliPath, patched)
 // Keep module resolution rooted in the repo while bundling the patched copy.
 cpSync(cliPath, join(root, 'dist', '.cli.single.mjs'))
 
