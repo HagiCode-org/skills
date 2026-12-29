@@ -117,8 +117,7 @@ tests/
 ├── skill-path.test.ts        # Tests for skill path handling
 ├── wellknown-provider.test.ts # Tests for well-known provider
 ├── xdg-config-paths.test.ts   # XDG global path handling tests
-├── api.test.ts                # Programmatic API tests
-└── dist.test.ts               # Tests for built distribution
+└── api.test.ts                # Programmatic API tests
 
 e2e/                 # Production e2e: packed tarball vs. live sources (`pnpm test:e2e`)
 ├── setup.ts         # globalSetup: build, `pnpm pack`, `npm install` into a clean prefix
