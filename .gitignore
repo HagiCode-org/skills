@@ -52,3 +52,13 @@ bin/_chunks/
 bin/cli-wrapper.mjs
 bin/cli.d.mts
 .vitest/
+
+# macOS
+._*
+.AppleDouble
+.LSOverride
+.Spotlight-V100
+.Trashes
+.fseventsd
+.TemporaryItems
+__MACOSX/
